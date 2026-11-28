@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "license": "MIT",
+  "author": "João Elson <jetmorju@gmail.com>",
   "description": "PMBr — gerenciador de projetos inspirado no Linear",
   "workspaces": [
     "apps/*",

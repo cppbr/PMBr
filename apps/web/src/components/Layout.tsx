@@ -6,6 +6,7 @@ import { useProjects, useViews } from "../hooks";
 import { Kbd } from "../palette/CommandPalette";
 import { PaletteProvider, usePalette } from "../palette/PaletteProvider";
 import { Avatar } from "./icons";
+import { ProjectMenu } from "./ProjectMenu";
 import { t } from "../i18n";
 
 const SearchIcon = () => (
@@ -186,11 +187,14 @@ function Shell() {
           </div>
           <nav className="mt-1 flex flex-col gap-0.5 px-2 pb-2">
             {projects?.map((p) => (
-              <NavLink key={p.id} to={`/p/${p.key}`} className={navCls}>
-                <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: p.color }} />
-                <span className="flex-1 truncate">{p.name}</span>
-                <span className="text-xs text-muted">{p.openIssueCount}</span>
-              </NavLink>
+              <div key={p.id} className="group flex items-center gap-0.5">
+                <NavLink to={`/p/${p.key}`} className={(s) => `${navCls(s)} min-w-0 flex-1`}>
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: p.color }} />
+                  <span className="flex-1 truncate">{p.name}</span>
+                  <span className="text-xs text-muted">{p.openIssueCount}</span>
+                </NavLink>
+                <ProjectMenu project={p} />
+              </div>
             ))}
             {projects?.length === 0 && <p className="px-2 py-1 text-xs text-muted">{t("No projects yet.")}</p>}
           </nav>

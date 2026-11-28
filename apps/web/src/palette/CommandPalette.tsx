@@ -5,7 +5,8 @@ import { api, PRIORITIES, type Issue, type View } from "../api";
 import { useAuth } from "../auth";
 import { Avatar, PriorityIcon, StatusIcon } from "../components/icons";
 import { filterEntries } from "../filters";
-import { useProject, useProjects, useUpdateIssue, useUsers } from "../hooks";
+import { CycleIcon, fmtRange } from "../components/cycles";
+import { useCycles, useProject, useProjects, useUpdateIssue, useUsers } from "../hooks";
 import { keyLabel } from "../hotkeys";
 import { fuzzyScore } from "./fuzzy";
 import { copyText, usePalette, type Command, type PalettePage } from "./PaletteProvider";
@@ -37,7 +38,7 @@ function useDebounced<T>(value: T, ms: number) {
   return v;
 }
 
-const PAGE_TITLES = { status: "Mudar status", priority: "Mudar prioridade", assignee: "Atribuir a" } as const;
+const PAGE_TITLES = { status: "Mudar status", priority: "Mudar prioridade", assignee: "Atribuir a", cycle: "Mover para ciclo" } as const;
 
 export function CommandPalette({
   initialPage,
@@ -72,6 +73,7 @@ export function CommandPalette({
   });
   const targetIssue = page.id === "root" ? null : page.issue;
   const { data: targetProject } = useProject(targetIssue?.project.key ?? "");
+  const { data: targetCycles = [] } = useCycles(page.id === "cycle" ? page.issue.project.key : undefined);
 
   // issues buscadas no servidor (só na página raiz, a partir de 2 caracteres)
   const q = useDebounced(query.trim(), 150);
@@ -113,6 +115,34 @@ export function CommandPalette({
         run: patch(i, { priority: p }, `${i.identifier} → ${PRIORITIES[p]!.label}`),
       }));
     }
+    if (page.id === "cycle") {
+      const i = page.issue;
+      const sec = `${i.identifier} · Ciclo`;
+      return [
+        {
+          id: "cycle-none",
+          section: sec,
+          title: "Sem ciclo",
+          icon: <Glyph>∅</Glyph>,
+          current: !i.cycle,
+          run: patch(i, { cycle: null }, `${i.identifier} sem ciclo`),
+        },
+        ...targetCycles
+          .filter((c) => c.status !== "completed")
+          .slice()
+          .reverse()
+          .map((c) => ({
+            id: `cycle-${c.id}`,
+            section: sec,
+            title: c.status === "current" ? `${c.displayName} (atual)` : c.displayName,
+            keywords: `${c.number} ${c.status === "current" ? "atual current" : "proximo next"}`,
+            icon: <CycleIcon />,
+            meta: fmtRange(c.startsAt, c.endsAt),
+            current: i.cycle?.id === c.id,
+            run: patch(i, { cycle: c.id }, `${i.identifier} → ${c.displayName}`),
+          })),
+      ];
+    }
     if (page.id === "assignee") {
       const i = page.issue;
       return [
@@ -144,6 +174,7 @@ export function CommandPalette({
         { id: "ci-status", section: sec, title: "Mudar status…", keywords: "status mover", icon: <StatusIcon status={ci.status} />, shortcut: "s", page: { id: "status", issue: ci } },
         { id: "ci-prio", section: sec, title: "Mudar prioridade…", keywords: "priority", icon: <PriorityIcon priority={ci.priority} />, shortcut: "p", page: { id: "priority", issue: ci } },
         { id: "ci-assign", section: sec, title: "Atribuir a…", keywords: "assignee responsavel", icon: <Avatar user={ci.assignee} size={16} />, shortcut: "a", page: { id: "assignee", issue: ci } },
+        { id: "ci-cycle", section: sec, title: "Mover para ciclo…", keywords: "cycle sprint ciclo", icon: <CycleIcon />, page: { id: "cycle", issue: ci } },
         { id: "ci-me", section: sec, title: "Atribuir a mim", keywords: "assign me eu", icon: <Avatar user={user} size={16} />, shortcut: "i", run: () => onAssignMe(ci) },
         { id: "ci-open", section: sec, title: `Abrir ${ci.identifier}`, icon: <Glyph>↗</Glyph>, run: go(`/issue/${ci.identifier}`) },
         {
@@ -179,6 +210,26 @@ export function CommandPalette({
       { id: "new-project", section: "Criar", title: "Novo projeto", keywords: "criar create project", icon: <Glyph>+</Glyph>, run: palette.openNewProject },
       { id: "nav-mine", section: "Navegar", title: "Minhas issues", keywords: "ir inicio my", icon: <Glyph>→</Glyph>, shortcut: "g i", run: go("/") },
       { id: "nav-all", section: "Navegar", title: "Todas as issues", keywords: "ir buscar all", icon: <Glyph>→</Glyph>, shortcut: "g a", run: go("/issues") },
+      ...(currentProject
+        ? [
+            {
+              id: "nav-cycles",
+              section: "Navegar",
+              title: `Ciclos de ${currentProject}`,
+              keywords: "sprint cycles ciclo",
+              icon: <CycleIcon />,
+              run: go(`/p/${currentProject}/cycles`),
+            },
+            {
+              id: "nav-current-cycle",
+              section: "Navegar",
+              title: `Issues do ciclo atual (${currentProject})`,
+              keywords: "sprint current atual ciclo",
+              icon: <CycleIcon />,
+              run: go(`/p/${currentProject}?cycle=current`),
+            },
+          ]
+        : []),
       { id: "nav-settings", section: "Navegar", title: "Configurações", keywords: "ir tokens senha settings", icon: <Glyph>→</Glyph>, shortcut: "g s", run: go("/settings") },
       ...projects.map((p) => ({
         id: `proj-${p.key}`,
@@ -204,7 +255,7 @@ export function CommandPalette({
     );
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, targetProject, users, user, contextIssue, projects, views, currentProject]);
+  }, [page, targetProject, targetCycles, users, user, contextIssue, projects, views, currentProject]);
 
   // Filtra/ordena; seções ordenadas pelo melhor resultado. Issues do servidor entram por último na raiz.
   const groups = useMemo(() => {

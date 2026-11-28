@@ -35,7 +35,7 @@ async function run(label, transport) {
   const client = new Client({ name: "pmbr-smoke", version: "0.0.0" });
   await client.connect(transport);
   const { tools } = await client.listTools();
-  check(tools.length >= 15, `${tools.length} ferramentas: ${tools.map((t) => t.name).join(", ")}`);
+  check(tools.length >= 18, `${tools.length} ferramentas: ${tools.map((t) => t.name).join(", ")}`);
 
   const me = await call(client, "whoami");
   check(!!me.email, `whoami → ${me.name} <${me.email}>`);
@@ -80,8 +80,54 @@ async function run(label, transport) {
   if (label === "stdio") {
     await filterChecks(client);
     await realtimeCheck(client, me);
+    await cycleChecks(client);
   }
   await client.close();
+}
+
+/** PMB-4: ciclos (sprints). Usa um projeto temporário, apagado no fim (cascade). */
+async function cycleChecks(client) {
+  console.log("  — ciclos —");
+  const key = `C${Date.now().toString(36).slice(-6).toUpperCase()}`;
+  await call(client, "create_project", { key, name: "Smoke ciclos" });
+  try {
+    const c1 = await call(client, "create_cycle", { project: key });
+    check(c1.number === 1 && c1.status === "current", `create_cycle padrão → #${c1.number} ${c1.status} ${c1.startsAt}→${c1.endsAt}`);
+    const c2 = await call(client, "create_cycle", { project: key, weeks: 1, name: "Beta" });
+    const dayAfter = new Date(Date.parse(`${c1.endsAt}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+    check(c2.number === 2 && c2.status === "upcoming" && c2.startsAt === dayAfter && c2.name === "Beta", `segundo ciclo começa após o primeiro → ${c2.startsAt}`);
+    const overlap = await call(client, "create_cycle", { project: key, startsAt: c1.startsAt, endsAt: c1.endsAt });
+    check(!!overlap.error && overlap.error.includes("409"), `sobreposição rejeitada → ${overlap.error?.slice(0, 60)}`);
+
+    const mk = async (title, extra) => (await call(client, "create_issue", { project: key, title, ...extra })).identifier;
+    const A = await mk("A", { cycle: "current", status: "Todo" });
+    const B = await mk("B", { cycle: "current", status: "Done" });
+    const C = await mk("C", { cycle: 2 });
+    const D = await mk("D", {});
+    const ids = async (cycle) => ((await call(client, "list_issues", { project: key, cycle, sort: "title" })).issues ?? []).map((i) => i.title).join("");
+    check((await ids("current")) === "AB", `cycle=current → ${await ids("current")}`);
+    check((await ids("none")) === "D", `cycle=none → ${await ids("none")}`);
+    check((await ids(2)) === "C", `cycle=2 → ${await ids(2)}`);
+    check((await ids("upcoming")) === "C", `cycle=upcoming → ${await ids("upcoming")}`);
+
+    const list = await call(client, "list_cycles", { project: key });
+    const cur = list.find?.((c) => c.number === 1);
+    check(cur?.progress === "50%" && cur.issues.total === 2, `progresso do ciclo atual → ${cur?.progress} (${cur?.issues.completed}/${cur?.issues.total})`);
+
+    await call(client, "update_issue", { identifier: A, cycle: null });
+    const full = await call(client, "get_issue", { identifier: A });
+    check(full.cycle === null && full.activity.some((a) => a.field === "cycle"), "tirar do ciclo registra no histórico");
+    await call(client, "update_issue", { identifier: A, cycle: "current" });
+
+    const r = await call(client, "rollover_cycle", { project: key, cycle: "current" });
+    check(r.moved === 1 && r.to?.number === 2, `rollover move só as pendentes → ${r.moved} para #${r.to?.number}`);
+    check((await ids(2)) === "AC" && (await ids(1)) === "B", `depois do rollover: #1=${await ids(1)} #2=${await ids(2)}`);
+
+    const bad = await call(client, "update_issue", { identifier: D, cycle: 99 });
+    check(!!bad.error, `ciclo inexistente → ${bad.error}`);
+  } finally {
+    await fetch(`${cfg.url}/api/projects/${key}`, { method: "DELETE", headers: { Authorization: `Bearer ${cfg.token}` } });
+  }
 }
 
 /** PMB-6: escrita feita por uma IA via MCP precisa virar evento SSE em /api/events. */

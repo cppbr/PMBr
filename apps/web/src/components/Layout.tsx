@@ -66,9 +66,9 @@ function Shell() {
     };
   }, [drawer]);
 
-  const currentProject = projects?.find((p) => pathname === `/p/${p.key}`);
+  const currentProject = projects?.find((p) => pathname === `/p/${p.key}` || pathname.startsWith(`/p/${p.key}/`));
   const mobileTitle =
-    currentProject?.name ??
+    (currentProject && (pathname.endsWith("/cycles") ? `${currentProject.name} · Ciclos` : currentProject.name)) ??
     (pathname === "/"
       ? "Minhas issues"
       : isAllIssues

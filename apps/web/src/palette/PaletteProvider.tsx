@@ -27,7 +27,7 @@ export type Command = {
   page?: PalettePage;
 };
 
-export type IssuePageId = "status" | "priority" | "assignee";
+export type IssuePageId = "status" | "priority" | "assignee" | "cycle";
 export type PalettePage = { id: "root" } | { id: IssuePageId; issue: Issue };
 
 type Ctx = {

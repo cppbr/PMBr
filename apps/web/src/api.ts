@@ -31,6 +31,21 @@ export type Issue = {
   creator: User;
   labels: Label[];
   commentCount: number;
+  cycle: { id: string; number: number; name: string; startsAt: string; endsAt: string } | null;
+};
+export type CycleStatus = "upcoming" | "current" | "completed";
+export type Cycle = {
+  id: string;
+  number: number;
+  name: string;
+  displayName: string;
+  project?: string;
+  startsAt: string;
+  endsAt: string;
+  days: number;
+  status: CycleStatus;
+  issues: { total: number; completed: number; started: number; canceled: number; open: number };
+  progress: number;
 };
 export type StatusOption = Pick<Status, "name" | "type" | "color">;
 export type LabelOption = Pick<Label, "name" | "color">;

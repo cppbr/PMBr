@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from "./auth";
 import { Layout } from "./components/Layout";
 import "./index.css";
 import { AllIssuesPage } from "./pages/AllIssuesPage";
+import { CyclesPage } from "./pages/CyclesPage";
 import { IssuePage } from "./pages/IssuePage";
 import { LoginPage } from "./pages/LoginPage";
 import { MyIssuesPage } from "./pages/MyIssuesPage";
@@ -40,6 +41,7 @@ createRoot(document.getElementById("root")!).render(
               <Route index element={<MyIssuesPage />} />
               <Route path="/issues" element={<AllIssuesPage />} />
               <Route path="/p/:key" element={<ProjectPage />} />
+              <Route path="/p/:key/cycles" element={<CyclesPage />} />
               <Route path="/issue/:identifier" element={<IssuePage />} />
               <Route path="/settings" element={<SettingsPage />} />
             </Route>

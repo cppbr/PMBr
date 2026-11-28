@@ -3,6 +3,7 @@ import {
   api,
   type Activity,
   type Comment,
+  type Cycle,
   type Issue,
   type LabelOption,
   type Project,
@@ -19,6 +20,13 @@ export const useViews = (scope: string) =>
       api<{ views: View[] }>(scope === "global" ? "/api/views?scope=global" : `/api/views?project=${scope}`).then(
         (r) => r.views,
       ),
+  });
+
+export const useCycles = (projectKey: string | undefined) =>
+  useQuery({
+    queryKey: ["cycles", projectKey],
+    queryFn: () => api<{ cycles: Cycle[] }>(`/api/projects/${projectKey}/cycles`).then((r) => r.cycles),
+    enabled: !!projectKey,
   });
 
 export const useStatusOptions = () =>
@@ -81,6 +89,7 @@ export type IssuePatch = Partial<{
   assigneeId: string | null;
   labels: string[];
   dueDate: string | null;
+  cycle: string | null; // id, "current", "upcoming" ou null
   sortOrder: number;
 }>;
 
@@ -92,7 +101,8 @@ export function useUpdateIssue() {
     onMutate: async ({ identifier, patch }) => {
       // atualização otimista nas listas (ex.: arrastar no quadro)
       await qc.cancelQueries({ queryKey: ["issues"] });
-      const { status, ...rest } = patch;
+      // status/cycle chegam como referência (nome/id), não como objeto: o refetch traz o valor real
+      const { status, cycle: _cycle, ...rest } = patch;
       qc.setQueriesData<Issue[]>({ queryKey: ["issues"] }, (old) =>
         old?.map((i) =>
           i.identifier === identifier

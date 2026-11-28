@@ -183,7 +183,10 @@ export function FilterBar({
   users,
   total,
   right,
+  cycles,
 }: {
+  /** opções do filtro de ciclo (atual/próximos/sem + ciclos do projeto) */
+  cycles?: { value: string; label: string }[];
   filters: Filters;
   /** Sempre recebe um atualizador (ver setFilters em IssueExplorer). */
   onChange: (update: (cur: Filters) => Filters) => void;
@@ -238,6 +241,9 @@ export function FilterBar({
         onChange={(v) => set("label", v)}
       />
       <SingleFilter<Due> label="Prazo" options={DUE_OPTIONS} value={filters.due} onChange={(v) => set("due", v)} />
+      {cycles && cycles.length > 0 && (
+        <SingleFilter<string> label="Ciclo" options={cycles} value={filters.cycle} onChange={(v) => set("cycle", v)} />
+      )}
       <label className="flex items-center gap-1.5 text-xs text-muted">
         <input type="checkbox" checked={!!filters.hideDone} onChange={(e) => set("hideDone", e.target.checked || undefined)} />
         Ocultar concluídas

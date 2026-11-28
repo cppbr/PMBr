@@ -48,6 +48,7 @@ model Project {
   description  String    @default("")
   color        String    @default("#6366f1")
   issueCounter Int       @default(0)
+  cycleCounter Int       @default(0)
   archivedAt   DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
@@ -55,6 +56,25 @@ model Project {
   labels       Label[]
   issues       Issue[]
   views        View[]
+  cycles       Cycle[]
+}
+
+/// Ciclo (sprint) de um projeto. Datas são dias (meia-noite UTC), inclusivos; ciclos não se sobrepõem.
+/// O status (upcoming/current/completed) é derivado da data de hoje — não é armazenado.
+model Cycle {
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  number    Int
+  name      String   @default("")
+  startsAt  DateTime
+  endsAt    DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  issues    Issue[]
+
+  @@unique([projectId, number])
+  @@index([projectId, startsAt])
 }
 
 /// Visão salva: um conjunto de filtros com nome. projectId nulo = visão global (todos os projetos).
@@ -122,6 +142,8 @@ model Issue {
   creatorId   String
   creator     User       @relation("creator", fields: [creatorId], references: [id])
   dueDate     DateTime?
+  cycleId     String?
+  cycle       Cycle?     @relation(fields: [cycleId], references: [id], onDelete: SetNull)
   sortOrder   Float      @default(0)
   completedAt DateTime?
   createdAt   DateTime   @default(now())
@@ -133,6 +155,7 @@ model Issue {
   @@unique([projectId, number])
   @@index([projectId, statusId])
   @@index([assigneeId])
+  @@index([cycleId])
 }
 
 model Comment {

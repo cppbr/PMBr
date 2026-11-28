@@ -15,6 +15,7 @@ O servidor só conversa com a API REST do PMBr, então ela precisa estar rodando
 | `list_projects`, `get_project`, `create_project` | projetos, status e labels |
 | `list_issues` | filtros combináveis (listas = OU, campos = E): project, status, assignee (`me`/`none`/e-mail), label, priority, query (inclui comentários), due (`overdue`/`week`/`none`/`any`), open, sort, view, limit |
 | `list_views`, `create_view` | visões salvas (filtros com nome), por projeto ou globais |
+| `list_cycles`, `create_cycle`, `rollover_cycle` | ciclos (sprints): status e progresso; criar; mover pendentes para o próximo. `create_issue` e `update_issue` aceitam `cycle` (`"current"`, número ou `null`); `list_issues` filtra por `cycle` |
 | `get_issue` | issue completa com comentários e histórico |
 | `create_issue`, `update_issue` | campos aceitam nomes (`status: "In Progress"`, `priority: "high"`, `assignee: "me"`, `labels: [...]`) |
 | `add_comment` | comentário em markdown |

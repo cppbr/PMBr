@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { requireAuth } from "../auth.js";
+import { cycleName, resolveCycleRef } from "../cycles.js";
 import { prisma } from "../db.js";
 import { buildIssueOrder, buildIssueWhere, filtersFromQuery, mergeFilters, sortByPriority } from "../filters.js";
 import { issueInclude, parseIdentifier, serializeIssue, userSelect } from "../serialize.js";
@@ -18,6 +19,7 @@ const issueFields = {
   assignee: z.string().nullable(), // e-mail, "me" ou null
   labels: z.array(z.string().min(1).max(40)), // nomes; criados se não existirem
   dueDate: z.string().nullable(), // ISO (YYYY-MM-DD)
+  cycle: z.union([z.string(), z.number()]).transform(String).nullable(), // id, número, "current", "upcoming" ou null
   sortOrder: z.number(),
 };
 
@@ -125,6 +127,7 @@ export async function issueRoutes(app: FastifyInstance) {
 
     const assigneeId = await resolveAssignee(req, body);
     const labels = await resolveLabels(project, body.labels);
+    const cycle = await resolveCycleRef(project.id, body.cycle);
     const top = await prisma.issue.aggregate({ where: { projectId: project.id }, _min: { sortOrder: true } });
 
     const issue = await prisma.$transaction(async (tx) => {
@@ -146,6 +149,7 @@ export async function issueRoutes(app: FastifyInstance) {
           dueDate: body.dueDate ? new Date(body.dueDate) : null,
           sortOrder: body.sortOrder ?? (top._min.sortOrder ?? 0) - 1,
           completedAt: status.type === "completed" ? new Date() : null,
+          cycleId: cycle ? cycle.id : null,
           labels: labels ? { connect: labels } : undefined,
         },
         include: issueInclude,
@@ -209,6 +213,15 @@ export async function issueRoutes(app: FastifyInstance) {
           toValue: next?.toISOString().slice(0, 10) ?? null,
         });
       }
+    }
+    const cycle = await resolveCycleRef(issue.project.id, body.cycle);
+    if (cycle !== undefined && (cycle?.id ?? null) !== issue.cycleId) {
+      data.cycleId = cycle?.id ?? null;
+      changes.push({
+        field: "cycle",
+        fromValue: issue.cycle ? cycleName(issue.cycle) : null,
+        toValue: cycle ? cycleName(cycle) : null,
+      });
     }
     if (body.sortOrder !== undefined) data.sortOrder = body.sortOrder;
     const labels = await resolveLabels(issue.project, body.labels);

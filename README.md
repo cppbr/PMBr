@@ -80,6 +80,9 @@ Autenticação: `Authorization: Bearer <token>`.
 | GET/PATCH/DELETE | `/api/views/:id` |
 | GET | `/api/statuses`, `/api/labels` — opções distintas entre todos os projetos |
 | GET | `/api/events` — stream SSE de mudanças (tempo real) |
+| GET/POST | `/api/projects/:key/cycles` — POST `{ name?, startsAt?, endsAt?, weeks? }` |
+| GET/PATCH/DELETE | `/api/cycles/:id` |
+| POST | `/api/cycles/:id/rollover` — move as issues não concluídas para o próximo ciclo |
 
 Prioridade segue o Linear: `0` sem prioridade, `1` urgente, `2` alta, `3` média, `4` baixa.
 
@@ -98,9 +101,27 @@ Listas aceitam `a,b` ou parâmetros repetidos. Valores dentro do mesmo campo se 
 | `due` | `overdue` (atrasadas e não concluídas), `week` (próximos 7 dias), `none`, `any` |
 | `hideDone` | `true` oculta concluídas/canceladas |
 | `sort` | `manual` (padrão), `priority` (sem prioridade por último), `updated`, `created`, `due`, `title` |
+| `cycle` | `current`, `upcoming`, `none`, número do ciclo (com `project`) ou id |
 | `view` | id ou nome de visão salva; filtros explícitos sobrescrevem os da visão |
 
 Na web, os filtros ficam na URL, então o link compartilhado abre a mesma lista.
+
+## Ciclos (sprints)
+
+Cada projeto tem ciclos numerados, com início e fim (dias inclusivos), que **não podem se sobrepor**. O status (próximo, atual, concluído) é calculado pela data de hoje, no fuso do servidor (`TZ`). Na web:
+- o chip de ciclo no cabeçalho do projeto mostra o ciclo atual e o progresso, e leva à página de ciclos;
+- a página de ciclos tem progresso, "Ver issues" e **"Mover pendentes para o próximo"**, que cria o próximo ciclo se ele não existir;
+- a página da issue tem o campo **Ciclo**;
+- a paleta tem **"Mover para ciclo…"**.
+
+Issues aceitam `cycle` ao criar e atualizar: id, número, `current`, `upcoming` ou `null`. O progresso não conta issues canceladas.
+
+```powershell
+npm run pmbr -- cycle create -p PMB --weeks 2
+npm run pmbr -- issue update PMB-4 --cycle current
+npm run pmbr -- cycles -p PMB
+npm run pmbr -- cycle rollover -p PMB current
+```
 
 ## Tempo real
 
@@ -126,4 +147,4 @@ O servidor envia um *ping* a cada 10s. Se o cliente ficar 25s sem receber nada, 
 
 ## Roadmap
 
-O próprio projeto `PMB` dentro do PMBr guarda o roadmap: filtros salvos, Ctrl+K, ciclos, servidor MCP e tempo real.
+O roadmap fica no próprio projeto `PMB`, dentro do PMBr (`npm run pmbr -- issues -p PMB --open`).

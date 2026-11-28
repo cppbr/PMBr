@@ -3,7 +3,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { api, PRIORITIES, type Activity } from "../api";
 import { Avatar, PriorityIcon, StatusIcon } from "../components/icons";
-import { useActivity, useComments, useIssue, useProject, useUpdateIssue, useUsers } from "../hooks";
+import { CycleIcon, fmtRange } from "../components/cycles";
+import { useActivity, useComments, useCycles, useIssue, useProject, useUpdateIssue, useUsers } from "../hooks";
 import { useHotkeys } from "../hotkeys";
 import { useContextIssue } from "../palette/PaletteProvider";
 
@@ -18,6 +19,7 @@ const FIELD_NAMES: Record<string, string> = {
   assignee: "o responsável",
   dueDate: "o prazo",
   labels: "as labels",
+  cycle: "o ciclo",
 };
 
 function describe(a: Activity) {
@@ -34,6 +36,7 @@ export function IssuePage() {
   const { data: issue, error } = useIssue(identifier);
   const { data: project } = useProject(issue?.project.key ?? identifier.split("-")[0]!);
   const { data: users } = useUsers();
+  const { data: cycles } = useCycles(issue?.project.key);
   const { data: comments } = useComments(identifier);
   const { data: activity } = useActivity(identifier);
   const update = useUpdateIssue();
@@ -205,6 +208,30 @@ export function IssuePage() {
                 value={issue.dueDate?.slice(0, 10) ?? ""}
                 onChange={(e) => patch({ dueDate: e.target.value || null })}
               />
+            </dd>
+          </div>
+          <div>
+            <dt className="mb-1 text-xs text-muted">Ciclo</dt>
+            <dd className="flex items-center gap-2 text-muted">
+              <CycleIcon />
+              <select
+                className="input py-1"
+                value={issue.cycle?.id ?? ""}
+                onChange={(e) => patch({ cycle: e.target.value || null })}
+                aria-label="Ciclo"
+              >
+                <option value="">Sem ciclo</option>
+                {cycles
+                  ?.filter((c) => c.status !== "completed" || c.id === issue.cycle?.id)
+                  .slice()
+                  .reverse()
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.displayName}
+                      {c.status === "current" ? " (atual)" : c.status === "completed" ? " (concluído)" : ""} · {fmtRange(c.startsAt, c.endsAt)}
+                    </option>
+                  ))}
+              </select>
             </dd>
           </div>
           <div className="col-span-full">

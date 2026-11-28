@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import type { Issue, StatusOption } from "../api";
 import { useUpdateIssue } from "../hooks";
 import { usePalette } from "../palette/PaletteProvider";
+import { CycleIcon } from "./cycles";
 import { Avatar, PriorityIcon, StatusIcon } from "./icons";
 
 const fmtDate = (d: string) => new Date(d).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", timeZone: "UTC" });
@@ -114,6 +115,12 @@ export function IssueRow({
       {/* metadados secundários: só em telas largas (no celular, o prazo atrasado ainda aparece) */}
       <span className="hidden shrink-0 items-center gap-3 lg:flex">
         {showProject && <ProjectChip issue={issue} />}
+        {issue.cycle && (
+          <span className="chip" title={`${issue.cycle.startsAt} a ${issue.cycle.endsAt}`}>
+            <CycleIcon size={11} />
+            {issue.cycle.name}
+          </span>
+        )}
         <LabelChips issue={issue} />
       </span>
       <span className={isOverdue(issue) ? "shrink-0" : "hidden shrink-0 sm:inline"}>

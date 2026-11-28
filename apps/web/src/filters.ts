@@ -13,6 +13,8 @@ export type Filters = {
   due?: Due;
   hideDone?: boolean;
   sort?: Sort;
+  /** "current" | "upcoming" | "none" | id do ciclo */
+  cycle?: string;
 };
 
 export const SORT_OPTIONS: { value: Sort; label: string }[] = [
@@ -49,6 +51,7 @@ export function readFilters(sp: URLSearchParams): Filters {
   const sort = sp.get("sort");
   if (SORT_OPTIONS.some((s) => s.value === sort) && sort !== "manual") f.sort = sort as Sort;
   if (sp.get("hideDone") === "true") f.hideDone = true;
+  if (sp.get("cycle")) f.cycle = sp.get("cycle")!;
   return f;
 }
 
@@ -59,6 +62,7 @@ export function filterEntries(f: Filters): [string, string][] {
   for (const k of LIST_KEYS) if (f[k]?.length) out.push([k, f[k]!.join(",")]);
   if (f.priority?.length) out.push(["priority", f.priority.join(",")]);
   if (f.due) out.push(["due", f.due]);
+  if (f.cycle) out.push(["cycle", f.cycle]);
   if (f.hideDone) out.push(["hideDone", "true"]);
   if (f.sort && f.sort !== "manual") out.push(["sort", f.sort]);
   return out;
@@ -80,4 +84,5 @@ export const activeCount = (f: Filters) =>
   (f.assignee?.length ? 1 : 0) +
   (f.label?.length ? 1 : 0) +
   (f.due ? 1 : 0) +
+  (f.cycle ? 1 : 0) +
   (f.hideDone ? 1 : 0);

@@ -4,6 +4,7 @@ import { ZodError } from "zod";
 import { prisma } from "./db.js";
 import { eventRoutes, listenerCount, publishOnWrite } from "./events.js";
 import { authRoutes } from "./routes/auth.js";
+import { cycleRoutes } from "./routes/cycles.js";
 import { issueRoutes } from "./routes/issues.js";
 import { projectRoutes } from "./routes/projects.js";
 import { viewRoutes } from "./routes/views.js";
@@ -43,6 +44,7 @@ await app.register(authRoutes);
 await app.register(projectRoutes);
 await app.register(issueRoutes);
 await app.register(viewRoutes);
+await app.register(cycleRoutes);
 
 const port = Number(process.env.API_PORT ?? 4000);
 const host = process.env.API_HOST ?? "127.0.0.1";

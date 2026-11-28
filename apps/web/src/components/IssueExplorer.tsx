@@ -2,9 +2,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { api, type StatusOption, type View } from "../api";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
+import { CycleIcon, fmtRange } from "./cycles";
 import { filterEntries, readFilters, sameFilters, activeCount, type Filters } from "../filters";
-import { useIssues, useLabelOptions, useProject, useStatusOptions, useUsers, useViews } from "../hooks";
+import { useCycles, useIssues, useLabelOptions, useProject, useStatusOptions, useUsers, useViews } from "../hooks";
 import { useHotkeys } from "../hotkeys";
 import { useContextIssue, usePalette, useRegisterCommands } from "../palette/PaletteProvider";
 import { FilterBar } from "./FilterBar";
@@ -37,6 +38,14 @@ export function IssueExplorer({ projectKey, title }: { projectKey?: string; titl
   const { data: users = [] } = useUsers();
   const { data: views = [] } = useViews(projectKey ?? "global");
   const { data: issues = [], isLoading } = useIssues({ project: projectKey, ...Object.fromEntries(filterEntries(filters)) });
+  const { data: cycles = [] } = useCycles(projectKey);
+  const cycleOptions = [
+    { value: "current", label: "Ciclo atual" },
+    { value: "upcoming", label: "Próximos ciclos" },
+    { value: "none", label: "Sem ciclo" },
+    ...cycles.map((c) => ({ value: c.id, label: `${c.displayName} · ${fmtRange(c.startsAt, c.endsAt)}` })),
+  ];
+  const currentCycle = cycles.find((c) => c.status === "current");
 
   const palette = usePalette();
   const navigate = useNavigate();
@@ -151,6 +160,23 @@ export function IssueExplorer({ projectKey, title }: { projectKey?: string; titl
     <div className="flex h-full flex-col">
       <header className="flex items-center gap-3 border-b border-line px-4 py-2.5 md:px-6 md:py-3">
         <div className="hidden min-w-0 items-center gap-3 md:flex">{title}</div>
+        {projectKey && (
+          <Link
+            to={`/p/${projectKey}/cycles`}
+            className="chip h-7 shrink-0 hover:text-fg md:ml-2"
+            title={currentCycle ? `${currentCycle.displayName}: ${currentCycle.progress}% concluído` : "Ciclos do projeto"}
+          >
+            <CycleIcon />
+            {currentCycle ? (
+              <>
+                <span className="hidden sm:inline">{currentCycle.displayName}</span>
+                <span className="text-muted">{currentCycle.progress}%</span>
+              </>
+            ) : (
+              "Ciclos"
+            )}
+          </Link>
+        )}
         <div className="flex rounded-md border border-line p-0.5 md:ml-4">
           {(["list", "board"] as const).map((v) => (
             <button
@@ -223,6 +249,7 @@ export function IssueExplorer({ projectKey, title }: { projectKey?: string; titl
         labels={labels}
         users={users}
         total={isLoading ? undefined : issues.length}
+        cycles={cycleOptions}
       />
 
       <div className="min-h-0 flex-1 overflow-auto">

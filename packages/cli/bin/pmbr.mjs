@@ -80,6 +80,7 @@ function issueBody(v) {
   if (v.assignee !== undefined) b.assignee = v.assignee === "none" ? null : v.assignee;
   if (v.labels !== undefined) b.labels = v.labels ? v.labels.split(",").map((s) => s.trim()).filter(Boolean) : [];
   if (v.due !== undefined) b.dueDate = v.due === "none" ? null : v.due;
+  if (v.cycle !== undefined) b.cycle = v.cycle === "none" ? null : v.cycle;
   return b;
 }
 
@@ -98,6 +99,7 @@ function filterQuery(v) {
   }
   if (v.q) qs.set("q", v.q);
   if (v.due) qs.set("due", v.due);
+  if (v.cycle) qs.set("cycle", v.cycle);
   if (v.sort) qs.set("sort", v.sort);
   if (v.open) qs.set("hideDone", "true");
   return qs;
@@ -119,7 +121,14 @@ Issues:
   pmbr issues [--project KEY] [--status a,b] [--assignee me,none,email] [--label a,b] [--priority urgent,high]
               [--due overdue|week|none|any] [--q texto] [--open] [--sort priority|updated|created|due|title]
               [--view "nome da visão"]        (listas com vírgula = OU; campos diferentes = E)
+              [--cycle current|upcoming|none|N]
   pmbr views [--project KEY]
+
+Ciclos (sprints):
+  pmbr cycles --project KEY
+  pmbr cycle create --project KEY [--name "..."] [--start AAAA-MM-DD] [--end AAAA-MM-DD] [--weeks 2]
+  pmbr cycle rollover --project KEY <N|current>   move pendentes para o próximo ciclo
+  (issue create/update aceitam --cycle current|upcoming|N|none)
   pmbr view create "<nome>" [--project KEY] [mesmos filtros de issues]
   pmbr issue show <PMB-1>
   pmbr issue create --project KEY --title "..." [--description] [--status] [--priority] [--assignee] [--labels a,b] [--due AAAA-MM-DD]
@@ -150,6 +159,11 @@ const { values: v, positionals: pos } = parseArgs({
     due: { type: "string" },
     sort: { type: "string" },
     view: { type: "string" },
+    cycle: { type: "string" },
+    name: { type: "string" },
+    start: { type: "string" },
+    end: { type: "string" },
+    weeks: { type: "string" },
     color: { type: "string" },
     q: { type: "string" },
     open: { type: "boolean" },
@@ -233,6 +247,39 @@ switch (cmd) {
     });
     break;
   }
+  case "cycles": {
+    if (!v.project) die("use: pmbr cycles --project KEY");
+    const { cycles } = await api("GET", `/api/projects/${v.project}/cycles`);
+    out(cycles, (cs) => {
+      if (!cs.length) return console.log("(nenhum ciclo)");
+      const label = { current: "ATUAL", upcoming: "próximo", completed: "concluído" };
+      for (const c of cs)
+        console.log(
+          `${pad(`#${c.number}`, 5)} ${pad(c.displayName, 22)} ${c.startsAt} → ${c.endsAt}  ${pad(label[c.status], 10)} ${pad(`${c.progress}%`, 5)} ${c.issues.completed}/${c.issues.total - c.issues.canceled} concluídas`,
+        );
+    });
+    break;
+  }
+  case "cycle": {
+    if (!v.project) die("informe --project KEY");
+    if (sub === "create") {
+      const body = {};
+      if (v.name) body.name = v.name;
+      if (v.start) body.startsAt = v.start;
+      if (v.end) body.endsAt = v.end;
+      if (v.weeks) body.weeks = Number(v.weeks);
+      const { cycle } = await api("POST", `/api/projects/${v.project}/cycles`, body);
+      out(cycle, (c) => console.log(`criado: ${c.displayName} (${c.startsAt} → ${c.endsAt}, ${c.status})`));
+    } else if (sub === "rollover") {
+      const ref = rest[0] ?? die("use: pmbr cycle rollover --project KEY <N|current>");
+      const { cycles } = await api("GET", `/api/projects/${v.project}/cycles`);
+      const c = ref === "current" ? cycles.find((x) => x.status === "current") : cycles.find((x) => String(x.number) === ref || x.id === ref);
+      if (!c) die(`ciclo ${ref} não encontrado`);
+      const r = await api("POST", `/api/cycles/${c.id}/rollover`, {});
+      out(r, (x) => console.log(`${x.moved} issue(s) de ${c.displayName} → ${x.to.displayName}`));
+    } else die("use: pmbr cycle <create|rollover>");
+    break;
+  }
   case "view": {
     if (sub !== "create" || !rest.length) die('use: pmbr view create "<nome>" [--project KEY] [filtros…]');
     const qs = filterQuery(v);
@@ -242,6 +289,7 @@ switch (cmd) {
     if (qs.get("q")) filters.q = qs.get("q");
     if (qs.get("due")) filters.due = qs.get("due");
     if (qs.get("sort")) filters.sort = qs.get("sort");
+    if (qs.get("cycle")) filters.cycle = qs.get("cycle");
     if (qs.get("hideDone")) filters.hideDone = true;
     const { view } = await api("POST", "/api/views", { name: rest.join(" "), project: v.project ?? null, filters });
     out(view, (x) => console.log(`visão criada: ${x.name} (${x.project?.key ?? "global"})`));
@@ -267,7 +315,7 @@ switch (cmd) {
       out({ ...issue, comments }, (i) => {
         console.log(`${i.identifier}  ${i.title}`);
         console.log(
-          `Status: ${i.status.name} | Prioridade: ${PRIORITY_NAMES[i.priority]} | Responsável: ${i.assignee?.name ?? "-"} | Prazo: ${i.dueDate?.slice(0, 10) ?? "-"}`,
+          `Status: ${i.status.name} | Prioridade: ${PRIORITY_NAMES[i.priority]} | Responsável: ${i.assignee?.name ?? "-"} | Prazo: ${i.dueDate?.slice(0, 10) ?? "-"} | Ciclo: ${i.cycle?.name ?? "-"}`,
         );
         if (i.labels.length) console.log(`Labels: ${i.labels.map((l) => l.name).join(", ")}`);
         if (i.description) console.log(`\n${i.description}`);

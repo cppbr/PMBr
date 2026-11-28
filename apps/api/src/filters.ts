@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
+import { today } from "./dates.js";
 import { parseIdentifier } from "./serialize.js";
 
 export const SORTS = ["manual", "priority", "updated", "created", "due", "title"] as const;
@@ -21,6 +22,8 @@ export const issueFiltersSchema = z.object({
   due: z.enum(DUES).optional(),
   hideDone: z.boolean().optional(),
   sort: z.enum(SORTS).optional(),
+  /** "current" | "upcoming" | "none" | número do ciclo (com project) | id */
+  cycle: z.string().max(40).optional(),
 });
 export type IssueFilters = z.infer<typeof issueFiltersSchema>;
 
@@ -47,6 +50,7 @@ export function filtersFromQuery(q: Query): IssueFilters {
     due: one("due"),
     hideDone: one("hideDone") === "true" || one("hideDone") === "1" ? true : undefined,
     sort: one("sort"),
+    cycle: one("cycle"),
   });
 }
 
@@ -57,11 +61,8 @@ export function mergeFilters(base: IssueFilters, override: IssueFilters): IssueF
   return out as IssueFilters;
 }
 
-const startOfToday = () => {
-  const d = new Date();
-  d.setUTCHours(0, 0, 0, 0);
-  return d;
-};
+// dia local do servidor (ver dates.ts) — antes usava o dia UTC, errado à noite no Brasil
+const startOfToday = () => today();
 
 export function buildIssueWhere(f: IssueFilters, userId: string): Prisma.IssueWhereInput {
   const and: Prisma.IssueWhereInput[] = [];
@@ -97,6 +98,15 @@ export function buildIssueWhere(f: IssueFilters, userId: string): Prisma.IssueWh
     if (f.due === "overdue")
       and.push({ dueDate: { lt: today }, status: { type: { notIn: ["completed", "canceled"] } } });
     if (f.due === "week") and.push({ dueDate: { gte: today, lt: new Date(today.getTime() + 8 * 86_400_000) } });
+  }
+
+  if (f.cycle) {
+    const t = startOfToday();
+    if (f.cycle === "none") and.push({ cycleId: null });
+    else if (f.cycle === "current") and.push({ cycle: { startsAt: { lte: t }, endsAt: { gte: t } } });
+    else if (f.cycle === "upcoming" || f.cycle === "next") and.push({ cycle: { startsAt: { gt: t } } });
+    else if (/^\d+$/.test(f.cycle)) and.push({ cycle: { number: Number(f.cycle) } }); // combine com project
+    else and.push({ cycleId: f.cycle });
   }
 
   if (f.q?.trim()) {

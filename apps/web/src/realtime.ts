@@ -30,7 +30,8 @@ function keysFor(e: ChangeEvent): QueryKey[] {
         ...(id ? [["issue", id], ["comments", id], ["activity", id]] : []),
       ];
     case "projects":
-      return [["projects"], ["project"], ["statusOptions"], ["labelOptions"], ["issues"]];
+      // /api/projects/:key/cycles também cai aqui
+      return [["projects"], ["project"], ["statusOptions"], ["labelOptions"], ["issues"], ["cycles"]];
     case "views":
       return [["views"]];
     case "cycles":

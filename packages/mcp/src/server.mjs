@@ -13,6 +13,7 @@ const INSTRUCTIONS = `PMBr é o gerenciador de projetos (estilo Linear) do usuá
 - Projetos têm uma chave curta (ex.: PMB). Issues são identificadas por "<CHAVE>-<número>" (ex.: PMB-12).
 - Status padrão: Backlog, Todo, In Progress, In Review, Done, Canceled. Use get_project para ver os status/labels reais.
 - Prioridade: none, urgent, high, medium, low.
+- Ciclos (sprints): list_cycles mostra o atual/próximos; issues entram num ciclo com cycle: "current" | número; rollover_cycle move as pendentes ao fim.
 - list_issues combina filtros (listas = OU dentro do campo, E entre campos), prazo (overdue/week), ordenação e visões salvas (list_views).
 - assignee aceita "me" (você), um e-mail ou null para remover. list_users mostra quem existe.
 - Antes de começar a trabalhar numa issue, mova para "In Progress"; ao terminar, "Done" e comente o que foi feito.
@@ -30,6 +31,7 @@ function slimIssue(i, webUrl, full = false) {
     assignee: i.assignee ? { name: i.assignee.name, email: i.assignee.email } : null,
     labels: i.labels.map((l) => l.name),
     dueDate: i.dueDate?.slice(0, 10) ?? null,
+    cycle: i.cycle ? i.cycle.name : null,
     commentCount: i.commentCount,
     updatedAt: i.updatedAt,
     url: `${webUrl}/issue/${i.identifier}`,
@@ -155,6 +157,7 @@ export function buildServer(api, { webUrl }) {
     if (pr?.length) qs.set("priority", pr.map(toPriority).join(","));
     if (a.query) qs.set("q", a.query);
     if (a.due) qs.set("due", a.due);
+    if (a.cycle !== undefined) qs.set("cycle", String(a.cycle));
     if (a.sort) qs.set("sort", a.sort);
     if (a.open) qs.set("hideDone", "true");
     return qs;
@@ -168,6 +171,10 @@ export function buildServer(api, { webUrl }) {
     priority: many(priorityInput),
     query: z.string().optional().describe("Busca em título, descrição e comentários; aceita identificador (PMB-12)"),
     due: dueInput.optional(),
+    cycle: z
+      .union([z.string(), z.number()])
+      .optional()
+      .describe('Ciclo: "current" (atual), "upcoming", "none" (sem ciclo) ou número do ciclo (use com project)'),
     open: z.boolean().optional().describe("true = oculta concluídas/canceladas"),
   };
 
@@ -234,6 +241,7 @@ export function buildServer(api, { webUrl }) {
       if (arr(a.priority)?.length) filters.priority = arr(a.priority).map(toPriority);
       if (a.query) filters.q = a.query;
       if (a.due) filters.due = a.due;
+      if (a.cycle !== undefined) filters.cycle = String(a.cycle);
       if (a.sort) filters.sort = a.sort;
       if (a.open) filters.hideDone = true;
       const { view } = await api("POST", "/api/views", { name, project: project ?? null, filters });
@@ -282,6 +290,11 @@ export function buildServer(api, { webUrl }) {
     assignee: z.string().nullable().optional().describe('"me", e-mail, ou null para remover'),
     labels: z.array(z.string()).optional().describe("Lista completa de labels (substitui as atuais; cria as novas)"),
     dueDate: z.string().nullable().optional().describe("AAAA-MM-DD ou null"),
+    cycle: z
+      .union([z.string(), z.number()])
+      .nullable()
+      .optional()
+      .describe('Ciclo: "current", "upcoming", número do ciclo, id, ou null para tirar do ciclo'),
   };
 
   server.registerTool(
@@ -339,6 +352,84 @@ export function buildServer(api, { webUrl }) {
     safe(async ({ identifier }) => {
       await api("DELETE", `/api/issues/${encodeURIComponent(identifier)}`);
       return ok(`${identifier} excluída.`);
+    }),
+  );
+
+  // ---- Ciclos (sprints) ----
+  const slimCycle = (c) => ({
+    id: c.id,
+    number: c.number,
+    name: c.displayName,
+    status: c.status, // upcoming | current | completed
+    startsAt: c.startsAt,
+    endsAt: c.endsAt,
+    issues: c.issues,
+    progress: `${c.progress}%`,
+    url: `${webUrl}/p/${c.project}?cycle=${c.id}`,
+  });
+
+  async function findCycle(project, ref) {
+    const { cycles } = await api("GET", `/api/projects/${encodeURIComponent(project)}/cycles`);
+    const r = String(ref);
+    const c =
+      r === "current"
+        ? cycles.find((x) => x.status === "current")
+        : cycles.find((x) => x.id === r || String(x.number) === r);
+    if (!c) throw new Error(`Ciclo "${r}" não encontrado em ${project}`);
+    return c;
+  }
+
+  server.registerTool(
+    "list_cycles",
+    {
+      title: "Listar ciclos",
+      description: "Lista os ciclos (sprints) de um projeto com status (current/upcoming/completed), datas e progresso.",
+      inputSchema: { project: z.string().describe("Chave do projeto") },
+      annotations: READ,
+    },
+    safe(async ({ project }) => {
+      const { cycles } = await api("GET", `/api/projects/${encodeURIComponent(project)}/cycles`);
+      return ok(cycles.map(slimCycle));
+    }),
+  );
+
+  server.registerTool(
+    "create_cycle",
+    {
+      title: "Criar ciclo",
+      description:
+        "Cria um ciclo (sprint). Sem datas, começa no dia seguinte ao último ciclo (ou hoje) e dura `weeks` semanas (padrão 2). Ciclos não podem se sobrepor.",
+      inputSchema: {
+        project: z.string(),
+        name: z.string().optional(),
+        startsAt: z.string().optional().describe("AAAA-MM-DD"),
+        endsAt: z.string().optional().describe("AAAA-MM-DD (inclusivo)"),
+        weeks: z.number().int().min(1).max(8).optional(),
+      },
+      annotations: WRITE,
+    },
+    safe(async ({ project, ...body }) => {
+      const { cycle } = await api("POST", `/api/projects/${encodeURIComponent(project)}/cycles`, body);
+      return ok(slimCycle(cycle));
+    }),
+  );
+
+  server.registerTool(
+    "rollover_cycle",
+    {
+      title: "Mover pendentes para o próximo ciclo",
+      description:
+        "Move as issues não concluídas de um ciclo para o próximo (cria o próximo, com a mesma duração, se não existir). Use ao encerrar um ciclo.",
+      inputSchema: {
+        project: z.string(),
+        cycle: z.union([z.string(), z.number()]).describe('Número, id ou "current"'),
+      },
+      annotations: { ...WRITE, idempotentHint: true },
+    },
+    safe(async ({ project, cycle }) => {
+      const c = await findCycle(project, cycle);
+      const r = await api("POST", `/api/cycles/${c.id}/rollover`, {});
+      return ok({ moved: r.moved, from: c.displayName, to: slimCycle(r.to) });
     }),
   );
 

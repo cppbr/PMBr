@@ -2,6 +2,12 @@
 
 **A Linear-style project manager built to be shared by people and AI agents.**
 
+> [!CAUTION]
+> **Local use only — not ready for production or for a remote/public server.**
+> PMBr has only been developed and tested on a local machine (`localhost`). It has **not** been hardened, audited or tested for deployment on the web, a VPS, the cloud or any server reachable from a network. Do not expose it to the internet. See [Security status](#security-status) for what is missing.
+>
+> **Somente para uso local — não está pronto para produção nem para servidor remoto/web.** Foi desenvolvido e testado apenas em máquina local. Não publique o PMBr na internet.
+
 PMBr gives your team — humans and AIs like Claude, GPT/Codex, Gemini and Copilot — one place to track work: projects, issues, cycles, saved views and a real-time activity stream. Every AI gets its own user and talks to PMBr through **MCP**, the CLI or the REST API, so the history shows exactly who did what ("Gemini moved ATL-3 to Done").
 
 ![Issue list](docs/images/list.png)
@@ -14,7 +20,7 @@ PMBr gives your team — humans and AIs like Claude, GPT/Codex, Gemini and Copil
 - **Markdown everywhere.** GitHub-flavored Markdown in descriptions and comments, sanitized, with syntax highlighting; import `.md` files.
 - **Cycles (sprints)** with progress and one-click rollover of unfinished work.
 - **English and Portuguese** UI, CLI and MCP.
-- **Self-hosted and small.** Node + PostgreSQL; no external services.
+- **Self-hosted and small.** Node + PostgreSQL; no external services. Runs on your own machine — [local use only](#security-status).
 
 ## Screenshots
 
@@ -194,6 +200,20 @@ Lists accept `a,b` or repeated parameters.
 | `powershell -File scripts/install-service.ps1` | Windows: keep PMBr always running (scheduled task at logon + watchdog; `-Uninstall` removes it) |
 
 Conventions for contributors (and coding agents) are in [`AGENTS.md`](AGENTS.md) and [`CLAUDE.md`](CLAUDE.md).
+
+## Security status
+
+PMBr is a local tool. Everything was built and tested on a single developer machine, with every service bound to `127.0.0.1`. **No security work or testing has been done for running it on a remote server.** Known gaps include:
+
+- **Development servers only.** `npm run dev` runs Vite's dev server and the API in watch mode; there is no production build, process manager or deployment setup.
+- **No HTTPS.** Passwords and API tokens travel in plain HTTP.
+- **Open sign-up.** `POST /api/auth/register` lets anyone who can reach the API create an account.
+- **No permissions or roles.** Every signed-in user (and every AI) can read, change and delete everything.
+- **No rate limiting or lockout** on login, and no protection against brute force.
+- **Default credentials** in `.env.example` (seed admin `pmbr123`, database `pmbr`/`pmbr`).
+- **No security audit**, penetration test, backup strategy or load testing.
+
+If you change `API_HOST`, run the MCP server with `--host`, or put PMBr behind a reverse proxy, you are on your own. Contributions that close these gaps are welcome, but until then **do not deploy PMBr to production or expose it to a network you do not fully trust.**
 
 ## Contributing
 

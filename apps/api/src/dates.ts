@@ -1,3 +1,4 @@
+import { fail } from "./i18n.js";
 /**
  * Datas "de dia" (prazo, início/fim de ciclo) são guardadas como meia-noite UTC do dia (AAAA-MM-DDT00:00Z).
  * "Hoje" usa o dia LOCAL do servidor (variável TZ): às 21h em São Paulo já é amanhã em UTC,
@@ -12,10 +13,10 @@ export function today(now = new Date()): Date {
 export const addDays = (d: Date, n: number) => new Date(d.getTime() + n * DAY_MS);
 
 export function parseDay(s: string): Date {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) throw Object.assign(new Error(`Data inválida: ${s} (use AAAA-MM-DD)`), { statusCode: 400 });
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) throw fail(400, "invalid_date", { value: s });
   const d = new Date(`${s}T00:00:00Z`);
   if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== s)
-    throw Object.assign(new Error(`Data inválida: ${s}`), { statusCode: 400 });
+    throw fail(400, "invalid_date", { value: s });
   return d;
 }
 

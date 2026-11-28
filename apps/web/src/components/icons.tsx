@@ -1,4 +1,5 @@
 import type { Status, User } from "../api";
+import { t } from "../i18n";
 
 export function StatusIcon({ status, size = 14 }: { status: Pick<Status, "type" | "color">; size?: number }) {
   const c = status.color;
@@ -85,7 +86,7 @@ export function Avatar({ user, size = 20 }: { user: User | null; size?: number }
       <span
         className="inline-block shrink-0 rounded-full border border-dashed border-muted"
         style={{ width: size, height: size }}
-        title="Sem responsável"
+        title={t("No assignee")}
       />
     );
   const hash = [...user.id].reduce((a, ch) => a + ch.charCodeAt(0), 0);

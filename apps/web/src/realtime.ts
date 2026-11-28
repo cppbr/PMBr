@@ -1,6 +1,7 @@
 import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { getToken } from "./api";
+import { N_, t } from "./i18n";
 
 export type ChangeEvent = {
   resource: "issues" | "comments" | "projects" | "views" | "cycles";
@@ -39,18 +40,18 @@ function keysFor(e: ChangeEvent): QueryKey[] {
   }
 }
 
-const VERBS: Record<string, string> = {
-  "issues:created": "criou",
-  "issues:updated": "atualizou",
-  "issues:deleted": "excluiu",
-  "comments:created": "comentou em",
+const MESSAGES: Record<string, string> = {
+  "issues:created": N_("{actor} created {id}"),
+  "issues:updated": N_("{actor} updated {id}"),
+  "issues:deleted": N_("{actor} deleted {id}"),
+  "comments:created": N_("{actor} commented on {id}"),
 };
 
 /** Texto do aviso para mudanças feitas por OUTRA pessoa/IA (null = sem aviso). */
 export function describeChange(e: ChangeEvent): string | null {
-  const verb = VERBS[`${e.resource}:${e.action}`];
-  if (!verb || !e.actor) return null;
-  return `${e.actor.name} ${verb} ${e.identifier ?? "uma issue"}`;
+  const msg = MESSAGES[`${e.resource}:${e.action}`];
+  if (!msg || !e.actor) return null;
+  return t(msg, { actor: e.actor.name, id: e.identifier ?? t("an issue") });
 }
 
 /**

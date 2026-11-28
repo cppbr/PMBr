@@ -1,17 +1,17 @@
 import type { Cycle, Prisma } from "@prisma/client";
 import { addDays, DAY_MS, formatDay, today } from "./dates.js";
 import { prisma } from "./db.js";
+import { fail, t } from "./i18n.js";
 
 export type CycleStatus = "upcoming" | "current" | "completed";
 
 export const cycleStatus = (c: Pick<Cycle, "startsAt" | "endsAt">, t = today()): CycleStatus =>
   t < c.startsAt ? "upcoming" : t > c.endsAt ? "completed" : "current";
 
-export const cycleName = (c: Pick<Cycle, "name" | "number">) => c.name || `Ciclo ${c.number}`;
+export const cycleName = (c: Pick<Cycle, "name" | "number">) => c.name || t("cycle_default_name", { n: c.number });
 
 export const cycleSelect = { id: true, number: true, name: true, startsAt: true, endsAt: true } as const;
 
-const httpError = (statusCode: number, message: string) => Object.assign(new Error(message), { statusCode });
 
 type Counts = { total: number; completed: number; started: number; canceled: number };
 
@@ -53,15 +53,12 @@ export function serializeCycle(c: Cycle & { project?: { key: string } }, counts?
 
 /** Garante que [startsAt, endsAt] não cruza outro ciclo do projeto. */
 export async function assertNoOverlap(projectId: string, startsAt: Date, endsAt: Date, exceptId?: string) {
-  if (endsAt < startsAt) throw httpError(400, "O fim do ciclo deve ser depois do início");
+  if (endsAt < startsAt) throw fail(400, "cycle_end_before_start");
   const clash = await prisma.cycle.findFirst({
     where: { projectId, id: exceptId ? { not: exceptId } : undefined, startsAt: { lte: endsAt }, endsAt: { gte: startsAt } },
   });
   if (clash)
-    throw httpError(
-      409,
-      `Conflita com ${cycleName(clash)} (${formatDay(clash.startsAt)} a ${formatDay(clash.endsAt)}). Ciclos não podem se sobrepor.`,
-    );
+    throw fail(409, "cycle_overlap", { name: cycleName(clash), start: formatDay(clash.startsAt), end: formatDay(clash.endsAt) });
 }
 
 /** Próximo início livre: dia seguinte ao último ciclo, ou hoje se ele já passou / não há ciclos. */
@@ -103,15 +100,15 @@ export async function resolveCycleRef(projectId: string, ref: string | null | un
   let c: Cycle | null = null;
   if (ref === "current") {
     c = await prisma.cycle.findFirst({ where: { projectId, startsAt: { lte: t }, endsAt: { gte: t } } });
-    if (!c) throw httpError(400, "O projeto não tem ciclo atual");
+    if (!c) throw fail(400, "no_current_cycle");
   } else if (ref === "upcoming" || ref === "next") {
     c = await prisma.cycle.findFirst({ where: { projectId, startsAt: { gt: t } }, orderBy: { startsAt: "asc" } });
-    if (!c) throw httpError(400, "O projeto não tem próximo ciclo");
+    if (!c) throw fail(400, "no_upcoming_cycle");
   } else if (/^\d+$/.test(ref)) {
     c = await prisma.cycle.findUnique({ where: { projectId_number: { projectId, number: Number(ref) } } });
   } else {
     c = await prisma.cycle.findFirst({ where: { id: ref, projectId } });
   }
-  if (!c) throw httpError(400, `Ciclo "${ref}" não encontrado neste projeto`);
+  if (!c) throw fail(400, "cycle_ref_not_found", { ref: String(ref) });
   return c;
 }

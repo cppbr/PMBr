@@ -1,3 +1,4 @@
+import { fmtNumber, t } from "./i18n";
 // Importação de .md: o arquivo é lido no navegador e descartado — só o texto vai para a API.
 
 export const MD_ACCEPT = ".md,.markdown,.mdown,.txt,text/markdown,text/plain";
@@ -7,17 +8,17 @@ export const MAX_CHARS = 100_000;
 
 export async function readMarkdownFile(file: File): Promise<string> {
   if (!/\.(md|markdown|mdown|txt)$/i.test(file.name) && !/^text\//.test(file.type))
-    throw new Error("Use um arquivo de texto (.md, .markdown ou .txt).");
-  if (file.size > MAX_BYTES) throw new Error(`Arquivo grande demais (máx. ${MAX_BYTES / 1024} KB).`);
+    throw new Error(t("Use a text file (.md, .markdown or .txt)."));
+  if (file.size > MAX_BYTES) throw new Error(t("File too large (max. {kb} KB).", { kb: MAX_BYTES / 1024 }));
   let text: string;
   try {
     text = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
   } catch {
-    throw new Error("O arquivo não é texto UTF-8.");
+    throw new Error(t("The file is not UTF-8 text."));
   }
-  if (text.includes("\0")) throw new Error("O arquivo não é texto.");
-  text = text.replace(/^﻿/, "").replace(/\r\n?/g, "\n");
-  if (text.length > MAX_CHARS) throw new Error(`Texto grande demais (máx. ${MAX_CHARS.toLocaleString("pt-BR")} caracteres).`);
+  if (text.includes("\0")) throw new Error(t("The file is not text."));
+  text = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+  if (text.length > MAX_CHARS) throw new Error(t("Text too long (max. {n} characters).", { n: fmtNumber(MAX_CHARS) }));
   return text;
 }
 

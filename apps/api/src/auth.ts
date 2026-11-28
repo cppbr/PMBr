@@ -1,8 +1,9 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { prisma } from "./db.js";
+import { t } from "./i18n.js";
 
-export type AuthUser = { id: string; email: string; name: string };
+export type AuthUser = { id: string; email: string; name: string; locale: string | null };
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -33,14 +34,14 @@ export async function issueToken(userId: string, kind: "session" | "api", name: 
 export async function requireAuth(req: FastifyRequest, reply: FastifyReply) {
   const header = req.headers.authorization ?? "";
   const raw = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
-  if (!raw) return reply.code(401).send({ error: "Não autenticado" });
+  if (!raw) return reply.code(401).send({ error: t("not_authenticated"), code: "not_authenticated" });
 
   const token = await prisma.apiToken.findUnique({
     where: { tokenHash: hashToken(raw) },
-    include: { user: { select: { id: true, email: true, name: true } } },
+    include: { user: { select: { id: true, email: true, name: true, locale: true } } },
   });
   if (!token || (token.expiresAt && token.expiresAt < new Date())) {
-    return reply.code(401).send({ error: "Token inválido ou expirado" });
+    return reply.code(401).send({ error: t("invalid_token"), code: "invalid_token" });
   }
   req.user = token.user;
   // atualiza "último uso" no máximo 1x por minuto

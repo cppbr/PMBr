@@ -8,6 +8,7 @@ import { cycleRoutes } from "./routes/cycles.js";
 import { issueRoutes } from "./routes/issues.js";
 import { projectRoutes } from "./routes/projects.js";
 import { viewRoutes } from "./routes/views.js";
+import { AppError, isMessageCode, langHook, t } from "./i18n.js";
 
 const app = Fastify({
   logger: { level: process.env.LOG_LEVEL ?? "info" },
@@ -22,13 +23,17 @@ await app.register(cors, {
 
 app.setErrorHandler((err, _req, reply) => {
   if (err instanceof ZodError) {
+    // mensagens customizadas do zod são códigos de i18n (ex.: "password_too_short")
+    const msg = (m: string) => (isMessageCode(m) ? t(m) : m);
     return reply.code(400).send({
-      error: err.issues.map((i) => `${i.path.join(".") || "body"}: ${i.message}`).join("; "),
+      error: err.issues.map((i) => `${i.path.join(".") || "body"}: ${msg(i.message)}`).join("; "),
+      code: "validation",
     });
   }
+  if (err instanceof AppError) return reply.code(err.statusCode).send({ error: t(err.code, err.params), code: err.code });
   const status = (err as { statusCode?: number }).statusCode ?? 500;
   if (status >= 500) app.log.error(err);
-  return reply.code(status).send({ error: status >= 500 ? "Erro interno" : (err as Error).message });
+  return reply.code(status).send(status >= 500 ? { error: t("internal"), code: "internal" } : { error: (err as Error).message });
 });
 
 app.get("/api/health", async () => {
@@ -37,6 +42,7 @@ app.get("/api/health", async () => {
 });
 
 // Antes das rotas: hooks da raiz valem para todos os plugins registrados depois
+app.addHook("onRequest", langHook);
 app.addHook("onSend", publishOnWrite);
 
 await app.register(eventRoutes);

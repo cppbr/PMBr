@@ -5,8 +5,9 @@ import { useUpdateIssue } from "../hooks";
 import { usePalette } from "../palette/PaletteProvider";
 import { CycleIcon } from "./cycles";
 import { Avatar, PriorityIcon, StatusIcon } from "./icons";
+import { fmtDay, t } from "../i18n";
 
-const fmtDate = (d: string) => new Date(d).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", timeZone: "UTC" });
+const fmtDate = (d: string) => fmtDay(d);
 const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 export const inColumn = (i: Issue, s: StatusOption) => sameName(i.status.name, s.name);
 
@@ -32,8 +33,8 @@ function StatusButton({ issue }: { issue: Issue }) {
     <button
       type="button"
       className="-m-1.5 flex shrink-0 items-center justify-center rounded p-1.5 hover:bg-line/60"
-      aria-label={`Mudar status de ${issue.identifier} (atual: ${issue.status.name})`}
-      title="Mudar status"
+      aria-label={t("Change status of {id} (current: {status})", { id: issue.identifier, status: issue.status.name })}
+      title={t("Change status")}
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -56,7 +57,7 @@ function isOverdue(i: Issue) {
 function DueChip({ issue }: { issue: Issue }) {
   if (!issue.dueDate) return null;
   return (
-    <span className={`chip ${isOverdue(issue) ? "border-red-500/50 text-red-400" : ""}`} title={isOverdue(issue) ? "Atrasada" : "Prazo"}>
+    <span className={`chip ${isOverdue(issue) ? "border-red-500/50 text-red-400" : ""}`} title={isOverdue(issue) ? t("Overdue") : t("Due date")}>
       {fmtDate(issue.dueDate)}
     </span>
   );
@@ -116,7 +117,7 @@ export function IssueRow({
       <span className="hidden shrink-0 items-center gap-3 lg:flex">
         {showProject && <ProjectChip issue={issue} />}
         {issue.cycle && (
-          <span className="chip" title={`${issue.cycle.startsAt} a ${issue.cycle.endsAt}`}>
+          <span className="chip" title={`${fmtDay(issue.cycle.startsAt)} – ${fmtDay(issue.cycle.endsAt)}`}>
             <CycleIcon size={11} />
             {issue.cycle.name}
           </span>
@@ -160,8 +161,8 @@ export function IssueList({
               <button
                 className="-my-1 ml-auto flex h-7 w-7 items-center justify-center rounded text-muted hover:bg-panel-2 hover:text-fg"
                 onClick={() => onAdd(s.name)}
-                title="Nova issue"
-                aria-label={`Nova issue em ${s.name}`}
+                title={t("New issue")}
+                aria-label={t("New issue in {status}", { status: s.name })}
               >
                 +
               </button>
@@ -178,7 +179,7 @@ export function IssueList({
           </section>
         );
       })}
-      {issues.length === 0 && <p className="px-6 py-10 text-center text-muted">Nenhuma issue ainda. Aperte C para criar.</p>}
+      {issues.length === 0 && <p className="px-6 py-10 text-center text-muted">{t("No issues yet. Press C to create one.")}</p>}
     </div>
   );
 }
@@ -264,8 +265,8 @@ export function IssueBoard({
               <button
                 className="-my-1 ml-auto flex h-7 w-7 items-center justify-center rounded text-muted hover:bg-panel-2 hover:text-fg"
                 onClick={() => onAdd(s.name)}
-                title="Nova issue"
-                aria-label={`Nova issue em ${s.name}`}
+                title={t("New issue")}
+                aria-label={t("New issue in {status}", { status: s.name })}
               >
                 +
               </button>

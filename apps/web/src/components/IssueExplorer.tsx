@@ -11,6 +11,7 @@ import { useContextIssue, usePalette, useRegisterCommands } from "../palette/Pal
 import { FilterBar } from "./FilterBar";
 import { inColumn, IssueBoard, IssueList } from "./IssueViews";
 import { Modal } from "./modals";
+import { t } from "../i18n";
 
 type Layout = "list" | "board";
 
@@ -40,9 +41,9 @@ export function IssueExplorer({ projectKey, title }: { projectKey?: string; titl
   const { data: issues = [], isLoading } = useIssues({ project: projectKey, ...Object.fromEntries(filterEntries(filters)) });
   const { data: cycles = [] } = useCycles(projectKey);
   const cycleOptions = [
-    { value: "current", label: "Ciclo atual" },
-    { value: "upcoming", label: "Próximos ciclos" },
-    { value: "none", label: "Sem ciclo" },
+    { value: "current", label: t("Current cycle") },
+    { value: "upcoming", label: t("Upcoming cycles") },
+    { value: "none", label: t("No cycle") },
     ...cycles.map((c) => ({ value: c.id, label: `${c.displayName} · ${fmtRange(c.startsAt, c.endsAt)}` })),
   ];
   const currentCycle = cycles.find((c) => c.status === "current");
@@ -98,24 +99,24 @@ export function IssueExplorer({ projectKey, title }: { projectKey?: string; titl
   useRegisterCommands([
     {
       id: "toggle-layout",
-      section: "Esta página",
-      title: layout === "list" ? "Ver como quadro" : "Ver como lista",
+      section: t("This page"),
+      title: layout === "list" ? t("View as board") : t("View as list"),
       keywords: "alternar layout board list kanban",
       shortcut: "b",
       run: toggleLayout,
     },
     {
       id: "toggle-done",
-      section: "Esta página",
-      title: filters.hideDone ? "Mostrar concluídas" : "Ocultar concluídas",
+      section: t("This page"),
+      title: filters.hideDone ? t("Show completed") : t("Hide completed"),
       keywords: "done completed filtro",
       run: () => setFilters((f) => ({ ...f, hideDone: f.hideDone ? undefined : true })),
     },
     ...(activeCount(filters) || filters.q
-      ? [{ id: "clear-filters", section: "Esta página", title: "Limpar filtros", keywords: "reset", run: () => setFilters((f) => ({ sort: f.sort })) }]
+      ? [{ id: "clear-filters", section: t("This page"), title: t("Clear filters"), keywords: "reset", run: () => setFilters((f) => ({ sort: f.sort })) }]
       : []),
     ...(canSave || viewDirty
-      ? [{ id: "save-view", section: "Esta página", title: "Salvar visão…", keywords: "view filtro salvar", run: () => setSaving(true) }]
+      ? [{ id: "save-view", section: t("This page"), title: t("Save view…"), keywords: "view filtro salvar", run: () => setSaving(true) }]
       : []),
   ]);
 
@@ -164,7 +165,7 @@ export function IssueExplorer({ projectKey, title }: { projectKey?: string; titl
           <Link
             to={`/p/${projectKey}/cycles`}
             className="chip h-7 shrink-0 hover:text-fg md:ml-2"
-            title={currentCycle ? `${currentCycle.displayName}: ${currentCycle.progress}% concluído` : "Ciclos do projeto"}
+            title={currentCycle ? t("{name}: {pct}% done", { name: currentCycle.displayName, pct: currentCycle.progress }) : t("Project cycles")}
           >
             <CycleIcon />
             {currentCycle ? (
@@ -173,7 +174,7 @@ export function IssueExplorer({ projectKey, title }: { projectKey?: string; titl
                 <span className="text-muted">{currentCycle.progress}%</span>
               </>
             ) : (
-              "Ciclos"
+              t("Cycles")
             )}
           </Link>
         )}
@@ -184,22 +185,22 @@ export function IssueExplorer({ projectKey, title }: { projectKey?: string; titl
               className={`rounded px-3 py-1 text-xs md:px-2.5 md:py-0.5 ${layout === v ? "bg-panel-2 text-fg" : "text-muted"}`}
               onClick={() => setLayout(v)}
             >
-              {v === "list" ? "Lista" : "Quadro"}
+              {v === "list" ? t("List") : t("Board")}
             </button>
           ))}
         </div>
-        <button className="btn btn-primary ml-auto" onClick={() => newIssue()} title="Atalho: C">
-          + Nova<span className="hidden sm:inline"> issue</span>
+        <button className="btn btn-primary ml-auto" onClick={() => newIssue()} title={t("Shortcut: C")}>
+          + {t("New")}<span className="hidden sm:inline"> {t("issue")}</span>
         </button>
       </header>
 
       {/* Abas de visões salvas */}
-      <nav className="flex items-center gap-1 overflow-x-auto whitespace-nowrap border-b border-line px-4 pt-1.5 text-sm md:px-6" aria-label="Visões">
+      <nav className="flex items-center gap-1 overflow-x-auto whitespace-nowrap border-b border-line px-4 pt-1.5 text-sm md:px-6" aria-label={t("Views")}>
         <button
           className={`border-b-2 px-2.5 pb-1.5 ${!viewId ? "border-accent text-fg" : "border-transparent text-muted hover:text-fg"}`}
           onClick={() => openView(null)}
         >
-          {projectKey ? "Todas" : "Todas as issues"}
+          {projectKey ? t("All") : t("All issues")}
         </button>
         {views.map((v) => (
           <span
@@ -208,15 +209,15 @@ export function IssueExplorer({ projectKey, title }: { projectKey?: string; titl
               v.id === viewId ? "border-accent text-fg" : "border-transparent text-muted hover:text-fg"
             }`}
           >
-            <button onClick={() => openView(v)} title={`Criada por ${v.creator.name}`}>
+            <button onClick={() => openView(v)} title={t("Created by {name}", { name: v.creator.name })}>
               {v.name}
               {v.id === viewId && viewDirty && <span className="ml-1 text-amber-400">•</span>}
             </button>
             {v.id === viewId && (
               <button
                 className="px-1 text-muted hover:text-red-400 md:opacity-0 md:group-hover:opacity-100"
-                aria-label={`Excluir visão ${v.name}`}
-                onClick={() => confirm(`Excluir a visão "${v.name}"? Ela some para todos.`) && deleteView.mutate(v)}
+                aria-label={t("Delete view {name}", { name: v.name })}
+                onClick={() => confirm(t('Delete the view "{name}"? It disappears for everyone.', { name: v.name })) && deleteView.mutate(v)}
               >
                 ×
               </button>
@@ -227,16 +228,16 @@ export function IssueExplorer({ projectKey, title }: { projectKey?: string; titl
           {activeView && viewDirty && (
             <>
               <button className="text-xs text-muted hover:text-fg" onClick={() => openView(activeView)}>
-                Descartar
+                {t("Discard")}
               </button>
               <button className="btn btn-primary py-0.5 text-xs" onClick={() => updateView.mutate(activeView)}>
-                Salvar na visão
+                {t("Save to view")}
               </button>
             </>
           )}
           {(canSave || (activeView && viewDirty)) && (
             <button className="btn btn-ghost py-0.5 text-xs" onClick={() => setSaving(true)}>
-              {activeView ? "Salvar como nova…" : "Salvar visão…"}
+              {activeView ? t("Save as new…") : t("Save view…")}
             </button>
           )}
         </div>
@@ -255,9 +256,9 @@ export function IssueExplorer({ projectKey, title }: { projectKey?: string; titl
       <div className="min-h-0 flex-1 overflow-auto">
         {!isLoading && issues.length === 0 && (activeCount(filters) > 0 || filters.q) ? (
           <div className="px-6 py-16 text-center text-muted">
-            <p>Nenhuma issue corresponde aos filtros.</p>
+            <p>{t("No issues match the filters.")}</p>
             <button className="mt-2 text-sm text-accent hover:underline" onClick={() => setFilters({ sort: filters.sort })}>
-              Limpar filtros
+              {t("Clear filters")}
             </button>
           </div>
         ) : layout === "list" ? (
@@ -318,7 +319,7 @@ function SaveViewModal({
     .map(([k, v]) => `${k}: ${v}`)
     .join(" · ");
   return (
-    <Modal title={projectKey ? `Salvar visão em ${projectKey}` : "Salvar visão global"} onClose={onClose}>
+    <Modal title={projectKey ? t("Save view in {key}", { key: projectKey }) : t("Save global view")} onClose={onClose}>
       <form
         className="flex flex-col gap-3"
         onSubmit={(e) => {
@@ -326,19 +327,20 @@ function SaveViewModal({
           save.mutate();
         }}
       >
-        <input className="input" autoFocus placeholder="Nome (ex.: Urgentes da semana)" value={name} onChange={(e) => setName(e.target.value)} />
-        <p className="text-xs text-muted">{summary || "Sem filtros"}</p>
+        <input className="input" autoFocus placeholder={t("Name (e.g. This week's urgent)")} value={name} onChange={(e) => setName(e.target.value)} />
+        <p className="text-xs text-muted">{summary || t("No filters")}</p>
         <p className="text-xs text-muted">
-          {projectKey ? "Aparece como aba neste projeto" : "Aparece na barra lateral, cobrindo todos os projetos"} e fica visível para todos
-          os usuários (inclusive IAs via MCP).
+          {projectKey
+            ? t("Shows up as a tab in this project and is visible to every user (including AIs via MCP).")
+            : t("Shows up in the sidebar, covering all projects, and is visible to every user (including AIs via MCP).")}
         </p>
         {save.error && <p className="text-sm text-red-400">{save.error.message}</p>}
         <div className="flex justify-end gap-2">
           <button type="button" className="btn btn-ghost" onClick={onClose}>
-            Cancelar
+            {t("Cancel")}
           </button>
           <button className="btn btn-primary" disabled={!name.trim() || save.isPending}>
-            Salvar
+            {t("Save")}
           </button>
         </div>
       </form>

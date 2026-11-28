@@ -10,6 +10,7 @@ import { useCycles, useProject, useProjects, useUpdateIssue, useUsers } from "..
 import { keyLabel } from "../hotkeys";
 import { fuzzyScore } from "./fuzzy";
 import { copyText, usePalette, type Command, type PalettePage } from "./PaletteProvider";
+import { t } from "../i18n";
 
 const Glyph = ({ children }: { children: ReactNode }) => (
   <span className="flex h-4 w-4 shrink-0 items-center justify-center text-muted" aria-hidden>
@@ -32,13 +33,18 @@ export function Kbd({ k }: { k: string }) {
 function useDebounced<T>(value: T, ms: number) {
   const [v, setV] = useState(value);
   useEffect(() => {
-    const t = setTimeout(() => setV(value), ms);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setV(value), ms);
+    return () => clearTimeout(timer);
   }, [value, ms]);
   return v;
 }
 
-const PAGE_TITLES = { status: "Mudar status", priority: "Mudar prioridade", assignee: "Atribuir a", cycle: "Mover para ciclo" } as const;
+const PAGE_TITLES = {
+  status: () => t("Change status"),
+  priority: () => t("Change priority"),
+  assignee: () => t("Assign to"),
+  cycle: () => t("Move to cycle"),
+} as const;
 
 export function CommandPalette({
   initialPage,
@@ -96,7 +102,7 @@ export function CommandPalette({
       const i = page.issue;
       return (targetProject?.statuses ?? []).map((s) => ({
         id: `status-${s.id}`,
-        section: `${i.identifier} · Status`,
+        section: `${i.identifier} · ${t("Status")}`,
         title: s.name,
         icon: <StatusIcon status={s} />,
         current: s.name === i.status.name,
@@ -107,7 +113,7 @@ export function CommandPalette({
       const i = page.issue;
       return [0, 1, 2, 3, 4].map((p) => ({
         id: `prio-${p}`,
-        section: `${i.identifier} · Prioridade`,
+        section: `${i.identifier} · ${t("Priority")}`,
         title: PRIORITIES[p]!.label,
         icon: <PriorityIcon priority={p} />,
         shortcut: String(p),
@@ -117,15 +123,15 @@ export function CommandPalette({
     }
     if (page.id === "cycle") {
       const i = page.issue;
-      const sec = `${i.identifier} · Ciclo`;
+      const sec = `${i.identifier} · ${t("Cycle")}`;
       return [
         {
           id: "cycle-none",
           section: sec,
-          title: "Sem ciclo",
+          title: t("No cycle"),
           icon: <Glyph>∅</Glyph>,
           current: !i.cycle,
-          run: patch(i, { cycle: null }, `${i.identifier} sem ciclo`),
+          run: patch(i, { cycle: null }, t("{id}: no cycle", { id: i.identifier })),
         },
         ...targetCycles
           .filter((c) => c.status !== "completed")
@@ -134,7 +140,7 @@ export function CommandPalette({
           .map((c) => ({
             id: `cycle-${c.id}`,
             section: sec,
-            title: c.status === "current" ? `${c.displayName} (atual)` : c.displayName,
+            title: c.status === "current" ? `${c.displayName} (${t("current")})` : c.displayName,
             keywords: `${c.number} ${c.status === "current" ? "atual current" : "proximo next"}`,
             icon: <CycleIcon />,
             meta: fmtRange(c.startsAt, c.endsAt),
@@ -148,16 +154,16 @@ export function CommandPalette({
       return [
         {
           id: "assign-none",
-          section: `${i.identifier} · Responsável`,
-          title: "Sem responsável",
+          section: `${i.identifier} · ${t("Assignee")}`,
+          title: t("No assignee"),
           icon: <Avatar user={null} size={16} />,
           current: !i.assignee,
-          run: patch(i, { assigneeId: null }, `${i.identifier} sem responsável`),
+          run: patch(i, { assigneeId: null }, t("{id}: no assignee", { id: i.identifier })),
         },
         ...users.map((u) => ({
           id: `assign-${u.id}`,
-          section: `${i.identifier} · Responsável`,
-          title: u.id === user?.id ? `${u.name} (você)` : u.name,
+          section: `${i.identifier} · ${t("Assignee")}`,
+          title: u.id === user?.id ? `${u.name} (${t("you")})` : u.name,
           keywords: u.email,
           icon: <Avatar user={u} size={16} />,
           current: i.assignee?.id === u.id,
@@ -169,28 +175,28 @@ export function CommandPalette({
     const list: Command[] = [];
     const ci = contextIssue;
     if (ci) {
-      const sec = `Issue ${ci.identifier}`;
+      const sec = t("Issue {id}", { id: ci.identifier });
       list.push(
-        { id: "ci-status", section: sec, title: "Mudar status…", keywords: "status mover", icon: <StatusIcon status={ci.status} />, shortcut: "s", page: { id: "status", issue: ci } },
-        { id: "ci-prio", section: sec, title: "Mudar prioridade…", keywords: "priority", icon: <PriorityIcon priority={ci.priority} />, shortcut: "p", page: { id: "priority", issue: ci } },
-        { id: "ci-assign", section: sec, title: "Atribuir a…", keywords: "assignee responsavel", icon: <Avatar user={ci.assignee} size={16} />, shortcut: "a", page: { id: "assignee", issue: ci } },
-        { id: "ci-cycle", section: sec, title: "Mover para ciclo…", keywords: "cycle sprint ciclo", icon: <CycleIcon />, page: { id: "cycle", issue: ci } },
-        { id: "ci-me", section: sec, title: "Atribuir a mim", keywords: "assign me eu", icon: <Avatar user={user} size={16} />, shortcut: "i", run: () => onAssignMe(ci) },
-        { id: "ci-open", section: sec, title: `Abrir ${ci.identifier}`, icon: <Glyph>↗</Glyph>, run: go(`/issue/${ci.identifier}`) },
+        { id: "ci-status", section: sec, title: t("Change status…"), keywords: "status mover change", icon: <StatusIcon status={ci.status} />, shortcut: "s", page: { id: "status", issue: ci } },
+        { id: "ci-prio", section: sec, title: t("Change priority…"), keywords: "priority prioridade", icon: <PriorityIcon priority={ci.priority} />, shortcut: "p", page: { id: "priority", issue: ci } },
+        { id: "ci-assign", section: sec, title: t("Assign to…"), keywords: "assignee responsavel atribuir", icon: <Avatar user={ci.assignee} size={16} />, shortcut: "a", page: { id: "assignee", issue: ci } },
+        { id: "ci-cycle", section: sec, title: t("Move to cycle…"), keywords: "cycle sprint ciclo", icon: <CycleIcon />, page: { id: "cycle", issue: ci } },
+        { id: "ci-me", section: sec, title: t("Assign to me"), keywords: "assign me eu atribuir mim", icon: <Avatar user={user} size={16} />, shortcut: "i", run: () => onAssignMe(ci) },
+        { id: "ci-open", section: sec, title: t("Open {id}", { id: ci.identifier }), icon: <Glyph>↗</Glyph>, run: go(`/issue/${ci.identifier}`) },
         {
           id: "ci-link",
           section: sec,
-          title: "Copiar link",
-          keywords: "url compartilhar",
+          title: t("Copy link"),
+          keywords: "url share compartilhar copiar",
           icon: <Glyph>🔗</Glyph>,
-          run: async () => palette.notify((await copyText(`${location.origin}/issue/${ci.identifier}`)) ? "Link copiado" : "Não foi possível copiar"),
+          run: async () => palette.notify((await copyText(`${location.origin}/issue/${ci.identifier}`)) ? t("Link copied") : t("Could not copy")),
         },
         {
           id: "ci-id",
           section: sec,
-          title: `Copiar identificador (${ci.identifier})`,
+          title: t("Copy identifier ({id})", { id: ci.identifier }),
           icon: <Glyph>#</Glyph>,
-          run: async () => palette.notify((await copyText(ci.identifier)) ? `${ci.identifier} copiado` : "Não foi possível copiar"),
+          run: async () => palette.notify((await copyText(ci.identifier)) ? t("{id} copied", { id: ci.identifier }) : t("Could not copy")),
         },
       );
     }
@@ -200,40 +206,40 @@ export function CommandPalette({
     list.push(
       {
         id: "new-issue",
-        section: "Criar",
-        title: currentProject ? `Nova issue em ${currentProject}` : "Nova issue",
+        section: t("Create"),
+        title: currentProject ? t("New issue in {key}", { key: currentProject }) : t("New issue"),
         keywords: "criar create issue tarefa",
         icon: <Glyph>+</Glyph>,
         shortcut: "c",
         run: () => palette.openNewIssue({ project: currentProject }),
       },
-      { id: "new-project", section: "Criar", title: "Novo projeto", keywords: "criar create project", icon: <Glyph>+</Glyph>, run: palette.openNewProject },
-      { id: "nav-mine", section: "Navegar", title: "Minhas issues", keywords: "ir inicio my", icon: <Glyph>→</Glyph>, shortcut: "g i", run: go("/") },
-      { id: "nav-all", section: "Navegar", title: "Todas as issues", keywords: "ir buscar all", icon: <Glyph>→</Glyph>, shortcut: "g a", run: go("/issues") },
+      { id: "new-project", section: t("Create"), title: t("New project"), keywords: "criar create project", icon: <Glyph>+</Glyph>, run: palette.openNewProject },
+      { id: "nav-mine", section: t("Navigate"), title: t("My issues"), keywords: "ir inicio my", icon: <Glyph>→</Glyph>, shortcut: "g i", run: go("/") },
+      { id: "nav-all", section: t("Navigate"), title: t("All issues"), keywords: "ir buscar all", icon: <Glyph>→</Glyph>, shortcut: "g a", run: go("/issues") },
       ...(currentProject
         ? [
             {
               id: "nav-cycles",
-              section: "Navegar",
-              title: `Ciclos de ${currentProject}`,
+              section: t("Navigate"),
+              title: t("{key} cycles", { key: currentProject }),
               keywords: "sprint cycles ciclo",
               icon: <CycleIcon />,
               run: go(`/p/${currentProject}/cycles`),
             },
             {
               id: "nav-current-cycle",
-              section: "Navegar",
-              title: `Issues do ciclo atual (${currentProject})`,
+              section: t("Navigate"),
+              title: t("Current cycle issues ({key})", { key: currentProject }),
               keywords: "sprint current atual ciclo",
               icon: <CycleIcon />,
               run: go(`/p/${currentProject}?cycle=current`),
             },
           ]
         : []),
-      { id: "nav-settings", section: "Navegar", title: "Configurações", keywords: "ir tokens senha settings", icon: <Glyph>→</Glyph>, shortcut: "g s", run: go("/settings") },
+      { id: "nav-settings", section: t("Navigate"), title: t("Settings"), keywords: "ir tokens senha settings", icon: <Glyph>→</Glyph>, shortcut: "g s", run: go("/settings") },
       ...projects.map((p) => ({
         id: `proj-${p.key}`,
-        section: "Projetos",
+        section: t("Projects"),
         title: p.name,
         keywords: `projeto ${p.key}`,
         icon: <span className="h-2.5 w-2.5 rounded-sm" style={{ background: p.color }} />,
@@ -243,15 +249,15 @@ export function CommandPalette({
         const qs = new URLSearchParams([...filterEntries(v.filters), ["view", v.id]]);
         return {
           id: `view-${v.id}`,
-          section: "Visões",
+          section: t("Views"),
           title: v.project ? `${v.name} · ${v.project.key}` : v.name,
           keywords: "visao view filtro",
           icon: <Glyph>◇</Glyph>,
           run: go(v.project ? `/p/${v.project.key}?${qs}` : `/issues?${qs}`),
         };
       }),
-      { id: "help", section: "Geral", title: "Atalhos de teclado", keywords: "ajuda help shortcuts", icon: <Glyph>?</Glyph>, shortcut: "?", run: palette.openShortcuts },
-      { id: "logout", section: "Geral", title: "Sair", keywords: "logout", icon: <Glyph>⎋</Glyph>, run: logout },
+      { id: "help", section: t("General"), title: t("Keyboard shortcuts"), keywords: "ajuda help shortcuts", icon: <Glyph>?</Glyph>, shortcut: "?", run: palette.openShortcuts },
+      { id: "logout", section: t("General"), title: t("Sign out"), keywords: "logout", icon: <Glyph>⎋</Glyph>, run: logout },
     );
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -350,7 +356,7 @@ export function CommandPalette({
 
   let index = -1;
   const placeholder =
-    page.id === "root" ? "Digite um comando ou busque issues…" : `${PAGE_TITLES[page.id]} ${page.issue.identifier}…`;
+    page.id === "root" ? t("Type a command or search issues…") : `${PAGE_TITLES[page.id]()} ${page.issue.identifier}…`;
 
   return (
     <div
@@ -361,7 +367,7 @@ export function CommandPalette({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Paleta de comandos"
+        aria-label={t("Command palette")}
         data-palette
         className="flex max-h-[70vh] w-full max-w-xl flex-col overflow-hidden rounded-xl border border-line bg-panel shadow-2xl"
         onMouseDown={(e) => e.stopPropagation()}
@@ -385,7 +391,7 @@ export function CommandPalette({
           />
           {isFetching && <span className="text-xs text-muted">…</span>}
         </div>
-        <div ref={listRef} id="palette-list" role="listbox" aria-label="Resultados" className="overflow-y-auto p-1.5">
+        <div ref={listRef} id="palette-list" role="listbox" aria-label={t("Results")} className="overflow-y-auto p-1.5">
           {groups.map(([section, cs]) => (
             <div key={section} role="group" aria-label={section}>
               <div className="px-2.5 pb-1 pt-2 text-[11px] font-medium uppercase tracking-wide text-muted">{section}</div>
@@ -409,7 +415,7 @@ export function CommandPalette({
                     {c.icon ?? <Glyph>·</Glyph>}
                     <span className="min-w-0 flex-1 truncate">{c.title}</span>
                     {meta && <span className="font-mono text-xs text-muted">{meta}</span>}
-                    {c.current && <span className="text-accent" aria-label="atual">✓</span>}
+                    {c.current && <span className="text-accent" aria-label={t("current")}>✓</span>}
                     {c.shortcut && (
                       <span className="hidden sm:inline">
                         <Kbd k={c.shortcut} />
@@ -422,20 +428,20 @@ export function CommandPalette({
           ))}
           {flat.length === 0 && (
             <p className="px-3 py-6 text-center text-sm text-muted">
-              {q.length >= 2 && isFetching ? "Buscando…" : "Nada encontrado."}
+              {q.length >= 2 && isFetching ? t("Searching…") : t("Nothing found.")}
             </p>
           )}
         </div>
         <div className="hidden items-center gap-4 border-t border-line px-4 py-2 text-[11px] text-muted sm:flex">
           <span className="flex items-center gap-1">
             <Kbd k="arrowup" />
-            <Kbd k="arrowdown" /> navegar
+            <Kbd k="arrowdown" /> {t("navigate")}
           </span>
           <span className="flex items-center gap-1">
-            <Kbd k="enter" /> executar
+            <Kbd k="enter" /> {t("run")}
           </span>
           <span className="flex items-center gap-1">
-            <Kbd k="escape" /> {page.id === "root" || initialPage.id !== "root" ? "fechar" : "voltar"}
+            <Kbd k="escape" /> {page.id === "root" || initialPage.id !== "root" ? t("close") : t("back")}
           </span>
         </div>
       </div>

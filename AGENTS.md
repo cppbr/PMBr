@@ -34,6 +34,8 @@ This creates `gemini@pmbr.local`, generates an API token and saves it in `~/.pmb
 
 Configuration precedence: env vars `PMBR_TOKEN` / `PMBR_URL` / `PMBR_WEB_URL` / `PMBR_PROFILE` > profile > root of `~/.pmbr.json`.
 
+Language: the CLI and MCP speak **English** by default. For Portuguese use `--lang pt-BR`, `PMBR_LANG=pt-BR` or `"lang": "pt-BR"` in the profile (`npm run pmbr -- --profile gemini lang pt-BR`). API error messages follow the same choice (`Accept-Language`).
+
 ### 2.2 Connect through MCP (recommended)
 
 The MCP server lives in `packages/mcp` (plain JS, no build) and talks to the REST API, so `npm run dev` must be running. Pass the profile as an **argument** (`--profile`): stdio MCP clients do not forward arbitrary environment variables.
@@ -102,6 +104,7 @@ The project's own backlog is the **PMB** project.
 - Changed `apps/api/prisma/schema.prisma` → `npm run db:migrate -- --name <name>`, then `npm run typecheck`. On Windows, stop the dev server first (Prisma's engine DLL gets locked).
 - Before committing: `npm run typecheck`; if you touched the API or MCP, `npm run mcp:test` (extend it for new tools). For UI changes, check the page at phone (375px) and desktop (1280px) widths.
 - Issue filters have one canonical format (`apps/api/src/filters.ts` ↔ `apps/web/src/filters.ts`) shared by the URL, saved views, CLI and MCP — change both sides together.
+- UI text is English in code and translated through `t("…")` (`apps/web/src/i18n/`, Portuguese in `pt-BR.ts`); check with `npm run i18n:check -w @pmbr/web`. API errors: `throw fail(status, "code")` with messages in `apps/api/src/i18n.ts`.
 - Keyboard shortcuts go through `useHotkeys` (`apps/web/src/hotkeys.ts`) and must be listed in `palette/ShortcutsHelp.tsx`.
 - "Day" dates (due dates, cycles) are stored as UTC midnight; "today" comes from `today()` in `apps/api/src/dates.ts`.
 - **Commits**: one issue per commit, message `feat: <summary> (PMB-12)` (or `fix:`/`docs:`) with a short bullet body, following the language of `git log`. Do not push unless asked.

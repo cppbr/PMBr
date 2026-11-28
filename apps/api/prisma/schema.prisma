@@ -12,6 +12,8 @@ model User {
   email        String     @unique
   name         String
   passwordHash String
+  /// idioma da interface ("en" | "pt-BR"); null = seguir o navegador
+  locale       String?
   createdAt    DateTime   @default(now())
   tokens       ApiToken[]
   assigned     Issue[]    @relation("assignee")

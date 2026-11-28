@@ -1,23 +1,35 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import { makeL } from "./i18n.mjs";
 
 export const VERSION = "0.1.0";
 
 const PRIORITY_NAMES = ["none", "urgent", "high", "medium", "low"];
-const priorityInput = z
-  .enum(["none", "urgent", "high", "medium", "low"])
-  .describe("Prioridade: none, urgent, high, medium ou low");
 const toPriority = (p) => (p === undefined ? undefined : PRIORITY_NAMES.indexOf(p));
 
-const INSTRUCTIONS = `PMBr é o gerenciador de projetos (estilo Linear) do usuário.
+const instructions = (L) =>
+  L(
+    `PMBr is the user's project manager (Linear-style).
+- Projects have a short key (e.g. PMB). Issues are identified as "<KEY>-<number>" (e.g. PMB-12).
+- Default statuses: Backlog, Todo, In Progress, In Review, Done, Canceled. Use get_project for the real statuses/labels.
+- Priority: none, urgent, high, medium, low.
+- Cycles (sprints): list_cycles shows the current/upcoming ones; add issues with cycle: "current" | number; rollover_cycle moves unfinished issues at the end.
+- list_issues combines filters (lists = OR within a field, AND across fields), due dates (overdue/week), sorting and saved views (list_views).
+- assignee accepts "me" (you), an e-mail or null to clear. list_users shows who exists.
+- Descriptions and comments are Markdown (GFM).
+- Before working on an issue, move it to "In Progress"; when done, move it to "Done" and comment what was done.
+- Always cite issues by identifier and include the link (url field).`,
+    `PMBr é o gerenciador de projetos (estilo Linear) do usuário.
 - Projetos têm uma chave curta (ex.: PMB). Issues são identificadas por "<CHAVE>-<número>" (ex.: PMB-12).
 - Status padrão: Backlog, Todo, In Progress, In Review, Done, Canceled. Use get_project para ver os status/labels reais.
 - Prioridade: none, urgent, high, medium, low.
 - Ciclos (sprints): list_cycles mostra o atual/próximos; issues entram num ciclo com cycle: "current" | número; rollover_cycle move as pendentes ao fim.
 - list_issues combina filtros (listas = OU dentro do campo, E entre campos), prazo (overdue/week), ordenação e visões salvas (list_views).
 - assignee aceita "me" (você), um e-mail ou null para remover. list_users mostra quem existe.
+- Descrições e comentários são Markdown (GFM).
 - Antes de começar a trabalhar numa issue, mova para "In Progress"; ao terminar, "Done" e comente o que foi feito.
-- Sempre cite issues pelo identificador e inclua o link (campo url).`;
+- Sempre cite issues pelo identificador e inclua o link (campo url).`,
+  );
 
 /** Formato enxuto de issue, pensado para LLMs. */
 function slimIssue(i, webUrl, full = false) {
@@ -43,44 +55,62 @@ const ok = (data) => ({
   content: [{ type: "text", text: typeof data === "string" ? data : JSON.stringify(data, null, 2) }],
 });
 
-/** Envolve o handler para que erros virem resultado isError (o modelo vê a mensagem e pode corrigir). */
-const safe = (fn) => async (args) => {
-  try {
-    return await fn(args ?? {});
-  } catch (e) {
-    return { isError: true, content: [{ type: "text", text: `Erro: ${e.message}` }] };
-  }
-};
-
 const READ = { readOnlyHint: true, openWorldHint: false };
 const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
 
 /**
  * Cria uma instância do servidor MCP ligada a um cliente da API (já autenticado).
  * @param {(method: string, path: string, body?: unknown) => Promise<any>} api
- * @param {{ webUrl: string }} opts
+ * @param {{ webUrl: string, lang?: "en" | "pt-BR" }} opts
  */
-export function buildServer(api, { webUrl }) {
-  const server = new McpServer({ name: "pmbr", title: "PMBr", version: VERSION }, { instructions: INSTRUCTIONS });
+export function buildServer(api, { webUrl, lang = "en" }) {
+  const L = makeL(lang);
+  const server = new McpServer({ name: "pmbr", title: "PMBr", version: VERSION }, { instructions: instructions(L) });
   const slim = (i, full) => slimIssue(i, webUrl, full);
+
+  /** Erros viram resultado isError (o modelo vê a mensagem e pode corrigir). */
+  const safe = (fn) => async (args) => {
+    try {
+      return await fn(args ?? {});
+    } catch (e) {
+      return { isError: true, content: [{ type: "text", text: `${L("Error", "Erro")}: ${e.message}` }] };
+    }
+  };
+
+  const priorityInput = z
+    .enum(["none", "urgent", "high", "medium", "low"])
+    .describe(L("Priority: none, urgent, high, medium or low", "Prioridade: none, urgent, high, medium ou low"));
+  const idInput = z.string().describe(L("E.g. PMB-12", "Ex.: PMB-12"));
+  const projectInput = z.string().describe(L("Project key, e.g. PMB", "Chave do projeto, ex.: PMB"));
 
   server.registerTool(
     "whoami",
-    { title: "Quem sou eu", description: "Retorna o usuário do PMBr ligado a este token.", annotations: READ },
+    {
+      title: L("Who am I", "Quem sou eu"),
+      description: L("Returns the PMBr user bound to this token.", "Retorna o usuário do PMBr ligado a este token."),
+      annotations: READ,
+    },
     safe(async () => ok((await api("GET", "/api/auth/me")).user)),
   );
 
   server.registerTool(
     "list_users",
-    { title: "Listar usuários", description: "Lista os usuários (para atribuir issues).", annotations: READ },
+    {
+      title: L("List users", "Listar usuários"),
+      description: L("Lists users (to assign issues).", "Lista os usuários (para atribuir issues)."),
+      annotations: READ,
+    },
     safe(async () => ok((await api("GET", "/api/users")).users)),
   );
 
   server.registerTool(
     "list_projects",
     {
-      title: "Listar projetos",
-      description: "Lista os projetos com chave, nome e contagem de issues abertas/total.",
+      title: L("List projects", "Listar projetos"),
+      description: L(
+        "Lists projects with key, name and open/total issue counts.",
+        "Lista os projetos com chave, nome e contagem de issues abertas/total.",
+      ),
       annotations: READ,
     },
     safe(async () => {
@@ -101,9 +131,12 @@ export function buildServer(api, { webUrl }) {
   server.registerTool(
     "get_project",
     {
-      title: "Detalhes do projeto",
-      description: "Retorna um projeto com seus status (em ordem) e labels disponíveis.",
-      inputSchema: { key: z.string().describe("Chave do projeto, ex.: PMB") },
+      title: L("Project details", "Detalhes do projeto"),
+      description: L(
+        "Returns a project with its statuses (in order) and available labels.",
+        "Retorna um projeto com seus status (em ordem) e labels disponíveis.",
+      ),
+      inputSchema: { key: projectInput },
       annotations: READ,
     },
     safe(async ({ key }) => {
@@ -122,13 +155,20 @@ export function buildServer(api, { webUrl }) {
   server.registerTool(
     "create_project",
     {
-      title: "Criar projeto",
-      description: "Cria um projeto novo com os status padrão.",
+      title: L("Create project", "Criar projeto"),
+      description: L("Creates a new project with the default statuses.", "Cria um projeto novo com os status padrão."),
       inputSchema: {
-        key: z.string().describe("Chave curta, 2–10 letras/números começando com letra (ex.: APP)"),
-        name: z.string().describe("Nome do projeto"),
+        key: z
+          .string()
+          .describe(
+            L(
+              "Short key, 2–10 letters/digits starting with a letter (e.g. APP)",
+              "Chave curta, 2–10 letras/números começando com letra (ex.: APP)",
+            ),
+          ),
+        name: z.string().describe(L("Project name", "Nome do projeto")),
         description: z.string().optional(),
-        color: z.string().optional().describe("Cor #RRGGBB"),
+        color: z.string().optional().describe(L("Color #RRGGBB", "Cor #RRGGBB")),
       },
       annotations: WRITE,
     },
@@ -143,8 +183,17 @@ export function buildServer(api, { webUrl }) {
   const arr = (v) => (v === undefined ? undefined : Array.isArray(v) ? v : [v]);
   const sortInput = z
     .enum(["manual", "priority", "updated", "created", "due", "title"])
-    .describe("Ordenação: manual (padrão), priority, updated, created, due ou title");
-  const dueInput = z.enum(["overdue", "week", "none", "any"]).describe("Prazo: overdue (atrasadas), week (próx. 7 dias), none, any");
+    .describe(
+      L(
+        "Sort: manual (default), priority, updated, created, due or title",
+        "Ordenação: manual (padrão), priority, updated, created, due ou title",
+      ),
+    );
+  const dueInput = z
+    .enum(["overdue", "week", "none", "any"])
+    .describe(
+      L("Due date: overdue, week (next 7 days), none, any", "Prazo: overdue (atrasadas), week (próx. 7 dias), none, any"),
+    );
 
   /** Converte argumentos de filtro do MCP para a query string da API. */
   function filterQuery(a) {
@@ -164,32 +213,48 @@ export function buildServer(api, { webUrl }) {
   }
 
   const filterFields = {
-    project: z.string().optional().describe("Chave do projeto, ex.: PMB"),
-    status: many(z.string()).describe('Nome(s) de status, ex.: ["Todo", "In Progress"]'),
-    assignee: many(z.string()).describe('"me", "none" e/ou e-mails'),
-    label: many(z.string()).describe("Label(s) — basta ter uma delas"),
+    project: projectInput.optional(),
+    status: many(z.string()).describe(L('Status name(s), e.g. ["Todo", "In Progress"]', 'Nome(s) de status, ex.: ["Todo", "In Progress"]')),
+    assignee: many(z.string()).describe(L('"me", "none" and/or e-mails', '"me", "none" e/ou e-mails')),
+    label: many(z.string()).describe(L("Label(s) — any of them matches", "Label(s) — basta ter uma delas")),
     priority: many(priorityInput),
-    query: z.string().optional().describe("Busca em título, descrição e comentários; aceita identificador (PMB-12)"),
+    query: z
+      .string()
+      .optional()
+      .describe(
+        L(
+          "Searches title, description and comments; accepts an identifier (PMB-12)",
+          "Busca em título, descrição e comentários; aceita identificador (PMB-12)",
+        ),
+      ),
     due: dueInput.optional(),
     cycle: z
       .union([z.string(), z.number()])
       .optional()
-      .describe('Ciclo: "current" (atual), "upcoming", "none" (sem ciclo) ou número do ciclo (use com project)'),
-    open: z.boolean().optional().describe("true = oculta concluídas/canceladas"),
+      .describe(
+        L(
+          'Cycle: "current", "upcoming", "none" (no cycle) or cycle number (use with project)',
+          'Ciclo: "current" (atual), "upcoming", "none" (sem ciclo) ou número do ciclo (use com project)',
+        ),
+      ),
+    open: z.boolean().optional().describe(L("true = hide done/canceled", "true = oculta concluídas/canceladas")),
   };
 
   server.registerTool(
     "list_issues",
     {
-      title: "Listar issues",
-      description:
+      title: L("List issues", "Listar issues"),
+      description: L(
+        "Lists issues with combinable filters. Without filters, returns issues from all projects. " +
+          "Can start from a saved view (view) and override fields.",
         "Lista issues com filtros combináveis. Sem filtros, retorna issues de todos os projetos. " +
-        "Pode partir de uma visão salva (view) e sobrescrever campos.",
+          "Pode partir de uma visão salva (view) e sobrescrever campos.",
+      ),
       inputSchema: {
         ...filterFields,
-        view: z.string().optional().describe("Nome ou id de visão salva (veja list_views)"),
+        view: z.string().optional().describe(L("Saved view name or id (see list_views)", "Nome ou id de visão salva (veja list_views)")),
         sort: sortInput.optional(),
-        limit: z.number().int().min(1).max(200).optional().describe("Máximo de resultados (padrão 50)"),
+        limit: z.number().int().min(1).max(200).optional().describe(L("Max results (default 50)", "Máximo de resultados (padrão 50)")),
       },
       annotations: READ,
     },
@@ -202,36 +267,33 @@ export function buildServer(api, { webUrl }) {
   );
 
   const describeFilters = (f) =>
-    Object.fromEntries(
-      Object.entries(f).map(([k, v]) => [k, k === "priority" ? v.map((p) => PRIORITY_NAMES[p]) : v]),
-    );
+    Object.fromEntries(Object.entries(f).map(([k, v]) => [k, k === "priority" ? v.map((p) => PRIORITY_NAMES[p]) : v]));
 
   server.registerTool(
     "list_views",
     {
-      title: "Listar visões salvas",
-      description: "Lista visões salvas (filtros com nome). Use o nome em list_issues(view=...).",
-      inputSchema: { project: z.string().optional().describe("Chave do projeto; omita para todas") },
+      title: L("List saved views", "Listar visões salvas"),
+      description: L(
+        "Lists saved views (named filters). Use the name in list_issues(view=...).",
+        "Lista visões salvas (filtros com nome). Use o nome em list_issues(view=...).",
+      ),
+      inputSchema: { project: z.string().optional().describe(L("Project key; omit for all", "Chave do projeto; omita para todas")) },
       annotations: READ,
     },
     safe(async ({ project }) => {
       const { views } = await api("GET", project ? `/api/views?project=${encodeURIComponent(project)}` : "/api/views");
-      return ok(
-        views.map((v) => ({
-          id: v.id,
-          name: v.name,
-          project: v.project?.key ?? null,
-          filters: describeFilters(v.filters),
-        })),
-      );
+      return ok(views.map((v) => ({ id: v.id, name: v.name, project: v.project?.key ?? null, filters: describeFilters(v.filters) })));
     }),
   );
 
   server.registerTool(
     "create_view",
     {
-      title: "Salvar visão",
-      description: "Salva um conjunto de filtros com nome, visível para todos (aba no projeto, ou global se sem projeto).",
+      title: L("Save view", "Salvar visão"),
+      description: L(
+        "Saves a named set of filters, visible to everyone (a tab in the project, or global without a project).",
+        "Salva um conjunto de filtros com nome, visível para todos (aba no projeto, ou global se sem projeto).",
+      ),
       inputSchema: { name: z.string(), ...filterFields, sort: sortInput.optional() },
       annotations: WRITE,
     },
@@ -258,9 +320,12 @@ export function buildServer(api, { webUrl }) {
   server.registerTool(
     "get_issue",
     {
-      title: "Ver issue",
-      description: "Retorna uma issue completa (descrição, comentários e histórico).",
-      inputSchema: { identifier: z.string().describe("Ex.: PMB-12") },
+      title: L("Get issue", "Ver issue"),
+      description: L(
+        "Returns a full issue (description, comments and history).",
+        "Retorna uma issue completa (descrição, comentários e histórico).",
+      ),
+      inputSchema: { identifier: idInput },
       annotations: READ,
     },
     safe(async ({ identifier }) => {
@@ -288,25 +353,38 @@ export function buildServer(api, { webUrl }) {
       .string()
       .max(100_000)
       .optional()
-      .describe("Markdown (GFM). Para importar um arquivo .md, leia o arquivo e passe o texto aqui — o PMBr guarda só o texto."),
-    status: z.string().optional().describe('Nome do status, ex.: "Todo"'),
+      .describe(
+        L(
+          "Markdown (GFM). To import a .md file, read it and pass its text here — PMBr stores text only.",
+          "Markdown (GFM). Para importar um arquivo .md, leia o arquivo e passe o texto aqui — o PMBr guarda só o texto.",
+        ),
+      ),
+    status: z.string().optional().describe(L('Status name, e.g. "Todo"', 'Nome do status, ex.: "Todo"')),
     priority: priorityInput.optional(),
-    assignee: z.string().nullable().optional().describe('"me", e-mail, ou null para remover'),
-    labels: z.array(z.string()).optional().describe("Lista completa de labels (substitui as atuais; cria as novas)"),
-    dueDate: z.string().nullable().optional().describe("AAAA-MM-DD ou null"),
+    assignee: z.string().nullable().optional().describe(L('"me", an e-mail, or null to clear', '"me", e-mail, ou null para remover')),
+    labels: z
+      .array(z.string())
+      .optional()
+      .describe(L("Full list of labels (replaces the current ones; creates new ones)", "Lista completa de labels (substitui as atuais; cria as novas)")),
+    dueDate: z.string().nullable().optional().describe(L("YYYY-MM-DD or null", "AAAA-MM-DD ou null")),
     cycle: z
       .union([z.string(), z.number()])
       .nullable()
       .optional()
-      .describe('Ciclo: "current", "upcoming", número do ciclo, id, ou null para tirar do ciclo'),
+      .describe(
+        L(
+          'Cycle: "current", "upcoming", cycle number, id, or null to remove from the cycle',
+          'Ciclo: "current", "upcoming", número do ciclo, id, ou null para tirar do ciclo',
+        ),
+      ),
   };
 
   server.registerTool(
     "create_issue",
     {
-      title: "Criar issue",
-      description: "Cria uma issue num projeto. Status padrão: Todo.",
-      inputSchema: { project: z.string().describe("Chave do projeto"), title: z.string(), ...issueFields },
+      title: L("Create issue", "Criar issue"),
+      description: L("Creates an issue in a project. Default status: Todo.", "Cria uma issue num projeto. Status padrão: Todo."),
+      inputSchema: { project: projectInput, title: z.string(), ...issueFields },
       annotations: WRITE,
     },
     safe(async ({ priority, ...rest }) => {
@@ -318,14 +396,17 @@ export function buildServer(api, { webUrl }) {
   server.registerTool(
     "update_issue",
     {
-      title: "Atualizar issue",
-      description: "Altera campos de uma issue (só os enviados). Use para mudar status, prioridade, responsável etc.",
-      inputSchema: { identifier: z.string().describe("Ex.: PMB-12"), title: z.string().optional(), ...issueFields },
+      title: L("Update issue", "Atualizar issue"),
+      description: L(
+        "Changes fields of an issue (only the ones sent). Use it to change status, priority, assignee, etc.",
+        "Altera campos de uma issue (só os enviados). Use para mudar status, prioridade, responsável etc.",
+      ),
+      inputSchema: { identifier: idInput, title: z.string().optional(), ...issueFields },
       annotations: { ...WRITE, idempotentHint: true },
     },
     safe(async ({ identifier, priority, ...rest }) => {
       const body = { ...rest, ...(priority !== undefined ? { priority: toPriority(priority) } : {}) };
-      if (!Object.keys(body).length) throw new Error("Nada para atualizar");
+      if (!Object.keys(body).length) throw new Error(L("Nothing to update", "Nada para atualizar"));
       const { issue } = await api("PATCH", `/api/issues/${encodeURIComponent(identifier)}`, body);
       return ok(slim(issue));
     }),
@@ -334,28 +415,31 @@ export function buildServer(api, { webUrl }) {
   server.registerTool(
     "add_comment",
     {
-      title: "Comentar",
-      description: "Adiciona um comentário (markdown) a uma issue.",
-      inputSchema: { identifier: z.string().describe("Ex.: PMB-12"), body: z.string() },
+      title: L("Comment", "Comentar"),
+      description: L("Adds a Markdown comment to an issue.", "Adiciona um comentário (markdown) a uma issue."),
+      inputSchema: { identifier: idInput, body: z.string() },
       annotations: WRITE,
     },
     safe(async ({ identifier, body }) => {
       await api("POST", `/api/issues/${encodeURIComponent(identifier)}/comments`, { body });
-      return ok(`Comentário adicionado em ${identifier}.`);
+      return ok(L(`Comment added to ${identifier}.`, `Comentário adicionado em ${identifier}.`));
     }),
   );
 
   server.registerTool(
     "delete_issue",
     {
-      title: "Excluir issue",
-      description: "Exclui uma issue permanentemente. Confirme com o usuário antes. Prefira status Canceled.",
-      inputSchema: { identifier: z.string().describe("Ex.: PMB-12") },
+      title: L("Delete issue", "Excluir issue"),
+      description: L(
+        "Permanently deletes an issue. Confirm with the user first. Prefer the Canceled status.",
+        "Exclui uma issue permanentemente. Confirme com o usuário antes. Prefira status Canceled.",
+      ),
+      inputSchema: { identifier: idInput },
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     },
     safe(async ({ identifier }) => {
       await api("DELETE", `/api/issues/${encodeURIComponent(identifier)}`);
-      return ok(`${identifier} excluída.`);
+      return ok(L(`${identifier} deleted.`, `${identifier} excluída.`));
     }),
   );
 
@@ -375,20 +459,20 @@ export function buildServer(api, { webUrl }) {
   async function findCycle(project, ref) {
     const { cycles } = await api("GET", `/api/projects/${encodeURIComponent(project)}/cycles`);
     const r = String(ref);
-    const c =
-      r === "current"
-        ? cycles.find((x) => x.status === "current")
-        : cycles.find((x) => x.id === r || String(x.number) === r);
-    if (!c) throw new Error(`Ciclo "${r}" não encontrado em ${project}`);
+    const c = r === "current" ? cycles.find((x) => x.status === "current") : cycles.find((x) => x.id === r || String(x.number) === r);
+    if (!c) throw new Error(L(`Cycle "${r}" not found in ${project}`, `Ciclo "${r}" não encontrado em ${project}`));
     return c;
   }
 
   server.registerTool(
     "list_cycles",
     {
-      title: "Listar ciclos",
-      description: "Lista os ciclos (sprints) de um projeto com status (current/upcoming/completed), datas e progresso.",
-      inputSchema: { project: z.string().describe("Chave do projeto") },
+      title: L("List cycles", "Listar ciclos"),
+      description: L(
+        "Lists a project's cycles (sprints) with status (current/upcoming/completed), dates and progress.",
+        "Lista os ciclos (sprints) de um projeto com status (current/upcoming/completed), datas e progresso.",
+      ),
+      inputSchema: { project: projectInput },
       annotations: READ,
     },
     safe(async ({ project }) => {
@@ -400,14 +484,16 @@ export function buildServer(api, { webUrl }) {
   server.registerTool(
     "create_cycle",
     {
-      title: "Criar ciclo",
-      description:
+      title: L("Create cycle", "Criar ciclo"),
+      description: L(
+        "Creates a cycle (sprint). Without dates, it starts the day after the last cycle (or today) and lasts `weeks` weeks (default 2). Cycles cannot overlap.",
         "Cria um ciclo (sprint). Sem datas, começa no dia seguinte ao último ciclo (ou hoje) e dura `weeks` semanas (padrão 2). Ciclos não podem se sobrepor.",
+      ),
       inputSchema: {
         project: z.string(),
         name: z.string().optional(),
-        startsAt: z.string().optional().describe("AAAA-MM-DD"),
-        endsAt: z.string().optional().describe("AAAA-MM-DD (inclusivo)"),
+        startsAt: z.string().optional().describe(L("YYYY-MM-DD", "AAAA-MM-DD")),
+        endsAt: z.string().optional().describe(L("YYYY-MM-DD (inclusive)", "AAAA-MM-DD (inclusivo)")),
         weeks: z.number().int().min(1).max(8).optional(),
       },
       annotations: WRITE,
@@ -421,12 +507,14 @@ export function buildServer(api, { webUrl }) {
   server.registerTool(
     "rollover_cycle",
     {
-      title: "Mover pendentes para o próximo ciclo",
-      description:
+      title: L("Move unfinished issues to the next cycle", "Mover pendentes para o próximo ciclo"),
+      description: L(
+        "Moves a cycle's unfinished issues to the next one (creates it, with the same length, if needed). Use it when a cycle ends.",
         "Move as issues não concluídas de um ciclo para o próximo (cria o próximo, com a mesma duração, se não existir). Use ao encerrar um ciclo.",
+      ),
       inputSchema: {
         project: z.string(),
-        cycle: z.union([z.string(), z.number()]).describe('Número, id ou "current"'),
+        cycle: z.union([z.string(), z.number()]).describe(L('Number, id or "current"', 'Número, id ou "current"')),
       },
       annotations: { ...WRITE, idempotentHint: true },
     },
@@ -441,18 +529,17 @@ export function buildServer(api, { webUrl }) {
   server.registerTool(
     "search",
     {
-      title: "Buscar",
-      description: "Busca issues no PMBr por texto. Retorna ids que podem ser passados para fetch.",
+      title: L("Search", "Buscar"),
+      description: L(
+        "Searches PMBr issues by text. Returns ids that can be passed to fetch.",
+        "Busca issues no PMBr por texto. Retorna ids que podem ser passados para fetch.",
+      ),
       inputSchema: { query: z.string() },
       annotations: READ,
     },
     safe(async ({ query }) => {
       const { issues } = await api("GET", `/api/issues?q=${encodeURIComponent(query)}&limit=20`);
-      const results = issues.map((i) => ({
-        id: i.identifier,
-        title: `${i.identifier} ${i.title}`,
-        url: `${webUrl}/issue/${i.identifier}`,
-      }));
+      const results = issues.map((i) => ({ id: i.identifier, title: `${i.identifier} ${i.title}`, url: `${webUrl}/issue/${i.identifier}` }));
       return ok({ results });
     }),
   );
@@ -460,25 +547,28 @@ export function buildServer(api, { webUrl }) {
   server.registerTool(
     "fetch",
     {
-      title: "Abrir",
-      description: "Retorna o conteúdo completo de uma issue pelo id (identificador) vindo de search.",
+      title: L("Fetch", "Abrir"),
+      description: L(
+        "Returns the full content of an issue by the id (identifier) from search.",
+        "Retorna o conteúdo completo de uma issue pelo id (identificador) vindo de search.",
+      ),
       inputSchema: { id: z.string() },
       annotations: READ,
     },
     safe(async ({ id }) => {
       const key = encodeURIComponent(id);
-      const [{ issue }, { comments }] = await Promise.all([
-        api("GET", `/api/issues/${key}`),
-        api("GET", `/api/issues/${key}/comments`),
-      ]);
+      const [{ issue }, { comments }] = await Promise.all([api("GET", `/api/issues/${key}`), api("GET", `/api/issues/${key}/comments`)]);
       const s = slim(issue, true);
       const text = [
         `${s.identifier} — ${s.title}`,
-        `Projeto: ${s.project} | Status: ${s.status} | Prioridade: ${s.priority} | Responsável: ${s.assignee?.name ?? "-"}`,
+        L(
+          `Project: ${s.project} | Status: ${s.status} | Priority: ${s.priority} | Assignee: ${s.assignee?.name ?? "-"}`,
+          `Projeto: ${s.project} | Status: ${s.status} | Prioridade: ${s.priority} | Responsável: ${s.assignee?.name ?? "-"}`,
+        ),
         s.labels.length ? `Labels: ${s.labels.join(", ")}` : "",
         "",
-        s.description || "(sem descrição)",
-        ...(comments.length ? ["", "Comentários:", ...comments.map((c) => `- ${c.author.name}: ${c.body}`)] : []),
+        s.description || L("(no description)", "(sem descrição)"),
+        ...(comments.length ? ["", L("Comments:", "Comentários:"), ...comments.map((c) => `- ${c.author.name}: ${c.body}`)] : []),
       ].join("\n");
       return ok({ id: s.identifier, title: s.title, text, url: s.url, metadata: { status: s.status, project: s.project } });
     }),

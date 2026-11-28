@@ -6,6 +6,7 @@ import { useProjects, useViews } from "../hooks";
 import { Kbd } from "../palette/CommandPalette";
 import { PaletteProvider, usePalette } from "../palette/PaletteProvider";
 import { Avatar } from "./icons";
+import { t } from "../i18n";
 
 const SearchIcon = () => (
   <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden className="shrink-0">
@@ -68,13 +69,13 @@ function Shell() {
 
   const currentProject = projects?.find((p) => pathname === `/p/${p.key}` || pathname.startsWith(`/p/${p.key}/`));
   const mobileTitle =
-    (currentProject && (pathname.endsWith("/cycles") ? `${currentProject.name} · Ciclos` : currentProject.name)) ??
+    (currentProject && (pathname.endsWith("/cycles") ? `${currentProject.name} · ${t("Cycles")}` : currentProject.name)) ??
     (pathname === "/"
-      ? "Minhas issues"
+      ? t("My issues")
       : isAllIssues
-        ? "Todas as issues"
+        ? t("All issues")
         : pathname === "/settings"
-          ? "Configurações"
+          ? t("Settings")
           : pathname.startsWith("/issue/")
             ? decodeURIComponent(pathname.slice(7))
             : "PMBr");
@@ -85,7 +86,7 @@ function Shell() {
       <header className="flex h-12 shrink-0 items-center gap-3 border-b border-line bg-panel px-3 md:hidden">
         <button
           className="-ml-1 flex h-9 w-9 items-center justify-center rounded-md text-muted hover:bg-panel-2 hover:text-fg"
-          aria-label="Abrir menu"
+          aria-label={t("Open menu")}
           aria-expanded={drawer}
           aria-controls="sidebar"
           onClick={() => setDrawer(true)}
@@ -98,7 +99,7 @@ function Shell() {
         <span className="min-w-0 flex-1 truncate font-semibold">{mobileTitle}</span>
         <button
           className="-mr-1 flex h-9 w-9 items-center justify-center rounded-md text-muted hover:bg-panel-2 hover:text-fg"
-          aria-label="Buscar ou executar comando"
+          aria-label={t("Search or run a command")}
           onClick={() => palette.openPalette()}
         >
           <SearchIcon />
@@ -117,14 +118,14 @@ function Shell() {
         className={`fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col border-r border-line bg-panel transition-transform duration-200 md:static md:z-auto md:w-60 md:max-w-none md:translate-x-0 md:transition-none ${
           drawer ? "translate-x-0" : "-translate-x-full"
         }`}
-        aria-label="Navegação"
+        aria-label={t("Navigation")}
       >
         <div className="flex items-center gap-2 px-4 py-4">
           <Logo />
           <span className="font-semibold">PMBr</span>
           <button
             className="ml-auto flex h-8 w-8 items-center justify-center rounded-md text-lg text-muted hover:bg-panel-2 hover:text-fg md:hidden"
-            aria-label="Fechar menu"
+            aria-label={t("Close menu")}
             onClick={() => setDrawer(false)}
           >
             ×
@@ -138,7 +139,7 @@ function Shell() {
           }}
         >
           <SearchIcon />
-          <span className="flex-1 text-left">Buscar ou comando…</span>
+          <span className="flex-1 text-left">{t("Search or command…")}</span>
           <span className="hidden md:inline">
             <Kbd k="mod+k" />
           </span>
@@ -146,18 +147,18 @@ function Shell() {
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           <nav className="flex flex-col gap-0.5 px-2">
             <NavLink to="/" end className={navCls}>
-              Minhas issues
+              {t("My issues")}
             </NavLink>
             <NavLink to="/issues" end className={() => navCls({ isActive: isAllIssues && !viewId })}>
-              Todas as issues
+              {t("All issues")}
             </NavLink>
             <NavLink to="/settings" className={navCls}>
-              Configurações
+              {t("Settings")}
             </NavLink>
           </nav>
           {globalViews && globalViews.length > 0 && (
             <>
-              <div className="mt-5 px-4 text-xs font-medium uppercase tracking-wide text-muted">Visões</div>
+              <div className="mt-5 px-4 text-xs font-medium uppercase tracking-wide text-muted">{t("Views")}</div>
               <nav className="mt-1 flex flex-col gap-0.5 px-2">
                 {globalViews.map((v) => (
                   <NavLink
@@ -173,11 +174,11 @@ function Shell() {
             </>
           )}
           <div className="mt-5 flex items-center justify-between px-4 text-xs font-medium uppercase tracking-wide text-muted">
-            Projetos
+            {t("Projects")}
             <button
               className="flex h-7 w-7 items-center justify-center rounded text-base leading-none hover:bg-panel-2 hover:text-fg"
-              title="Novo projeto"
-              aria-label="Novo projeto"
+              title={t("New project")}
+              aria-label={t("New project")}
               onClick={palette.openNewProject}
             >
               +
@@ -191,7 +192,7 @@ function Shell() {
                 <span className="text-xs text-muted">{p.openIssueCount}</span>
               </NavLink>
             ))}
-            {projects?.length === 0 && <p className="px-2 py-1 text-xs text-muted">Nenhum projeto ainda.</p>}
+            {projects?.length === 0 && <p className="px-2 py-1 text-xs text-muted">{t("No projects yet.")}</p>}
           </nav>
         </div>
         <div className="flex items-center gap-2 border-t border-line px-4 py-3">
@@ -201,10 +202,10 @@ function Shell() {
             className="flex items-center gap-1 text-[11px] text-muted"
             title={
               palette.realtime === "live"
-                ? "Atualizações em tempo real ativas"
+                ? t("Real-time updates on")
                 : palette.realtime === "connecting"
-                  ? "Conectando ao tempo real…"
-                  : "Sem conexão de tempo real — tentando reconectar"
+                  ? t("Connecting to real-time…")
+                  : t("No real-time connection — retrying")
             }
             role="status"
           >
@@ -214,10 +215,10 @@ function Shell() {
               }`}
               aria-hidden
             />
-            {palette.realtime === "live" ? "ao vivo" : palette.realtime === "connecting" ? "…" : "offline"}
+            {palette.realtime === "live" ? t("live") : palette.realtime === "connecting" ? "…" : t("offline")}
           </span>
           <button className="px-1 py-1 text-xs text-muted hover:text-fg" onClick={logout}>
-            Sair
+            {t("Sign out")}
           </button>
         </div>
       </aside>

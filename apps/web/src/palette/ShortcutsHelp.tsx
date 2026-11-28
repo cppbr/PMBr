@@ -1,58 +1,60 @@
 import { Modal } from "../components/modals";
 import { Kbd } from "./CommandPalette";
+import { N_, t } from "../i18n";
 
+// textos em inglês (chaves de tradução); traduzidos na renderização
 const GROUPS: { title: string; items: [string, string][] }[] = [
   {
-    title: "Geral",
+    title: N_("General"),
     items: [
-      ["mod+k", "Paleta de comandos e busca"],
-      ["c", "Nova issue"],
-      ["/", "Buscar na lista"],
-      ["?", "Esta ajuda"],
+      ["mod+k", N_("Command palette and search")],
+      ["c", N_("New issue")],
+      ["/", N_("Search the list")],
+      ["?", N_("This help")],
     ],
   },
   {
-    title: "Navegar",
+    title: N_("Navigate"),
     items: [
-      ["g i", "Minhas issues"],
-      ["g a", "Todas as issues"],
-      ["g s", "Configurações"],
+      ["g i", N_("My issues")],
+      ["g a", N_("All issues")],
+      ["g s", N_("Settings")],
     ],
   },
   {
-    title: "Lista e quadro",
+    title: N_("List and board"),
     items: [
-      ["j", "Próxima issue (ou ↓)"],
-      ["k", "Issue anterior (ou ↑)"],
-      ["enter", "Abrir issue selecionada"],
-      ["b", "Alternar lista / quadro"],
-      ["escape", "Limpar seleção"],
+      ["j", N_("Next issue (or ↓)")],
+      ["k", N_("Previous issue (or ↑)")],
+      ["enter", N_("Open selected issue")],
+      ["b", N_("Toggle list / board")],
+      ["escape", N_("Clear selection")],
     ],
   },
   {
-    title: "Issue em foco (aberta ou selecionada)",
+    title: N_("Focused issue (open or selected)"),
     items: [
-      ["s", "Mudar status"],
-      ["p", "Mudar prioridade"],
-      ["a", "Atribuir a…"],
-      ["i", "Atribuir a mim"],
-      ["e", "Editar título e descrição (na página da issue)"],
-      ["escape", "Voltar para a lista (na página da issue)"],
+      ["s", N_("Change status")],
+      ["p", N_("Change priority")],
+      ["a", N_("Assign to…")],
+      ["i", N_("Assign to me")],
+      ["e", N_("Edit title and description (on the issue page)")],
+      ["escape", N_("Back to the list (on the issue page)")],
     ],
   },
 ];
 
 export function ShortcutsHelp({ onClose }: { onClose: () => void }) {
   return (
-    <Modal title="Atalhos de teclado" onClose={onClose}>
+    <Modal title={t("Keyboard shortcuts")} onClose={onClose}>
       <div className="grid gap-5 sm:grid-cols-2">
         {GROUPS.map((g) => (
           <section key={g.title}>
-            <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">{g.title}</h3>
+            <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">{t(g.title)}</h3>
             <dl className="flex flex-col gap-1.5">
               {g.items.map(([k, label]) => (
                 <div key={k + label} className="flex items-center justify-between gap-3 text-sm">
-                  <dt className="text-fg/85">{label}</dt>
+                  <dt className="text-fg/85">{t(label)}</dt>
                   <dd>
                     <Kbd k={k} />
                   </dd>
@@ -62,7 +64,7 @@ export function ShortcutsHelp({ onClose }: { onClose: () => void }) {
           </section>
         ))}
       </div>
-      <p className="mt-5 text-xs text-muted">Sequências como G I: aperte G e depois I (em até 1 segundo).</p>
+      <p className="mt-5 text-xs text-muted">{t("Sequences like G I: press G, then I (within 1 second).")}</p>
     </Modal>
   );
 }

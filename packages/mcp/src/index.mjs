@@ -3,12 +3,14 @@
 //   stdio (padrão):  node packages/mcp/src/index.mjs
 //   HTTP:            node packages/mcp/src/index.mjs --http [--port 4100] [--host 127.0.0.1]
 //   Perfil (token por IA): --profile gemini   (lê profiles.gemini de ~/.pmbr.json)
+//   Idioma (descrições/mensagens): inglês por padrão; --lang pt-BR (ou "lang" no ~/.pmbr.json)
 // No modo stdio NADA pode ir para stdout além do protocolo — logs vão para stderr.
 import { createServer } from "node:http";
 import { parseArgs } from "node:util";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { createApi, loadConfig } from "./api.mjs";
+import { normalizeLang } from "./i18n.mjs";
 import { buildServer, VERSION } from "./server.mjs";
 
 const { values: args } = parseArgs({
@@ -18,16 +20,17 @@ const { values: args } = parseArgs({
     host: { type: "string" },
     "allow-default-token": { type: "boolean" },
     profile: { type: "string" },
+    lang: { type: "string" },
   },
 });
 
-const cfg = loadConfig(args.profile);
+const cfg = loadConfig(args.profile, args.lang);
 const log = (...m) => console.error("[pmbr-mcp]", ...m);
 
 if (!args.http) {
   const server = buildServer(createApi(cfg), cfg);
   await server.connect(new StdioServerTransport());
-  log(`v${VERSION} pronto (stdio) → ${cfg.url}${cfg.token ? "" : " — ATENÇÃO: sem token"}`);
+  log(`v${VERSION} ready (stdio, ${cfg.lang}) → ${cfg.url}${cfg.token ? "" : " — WARNING: no token"}`);
 } else {
   const port = Number(args.port ?? process.env.PMBR_MCP_PORT ?? 4100);
   const host = args.host ?? process.env.PMBR_MCP_HOST ?? "127.0.0.1";
@@ -61,7 +64,7 @@ if (!args.http) {
     const auth = req.headers.authorization ?? "";
     const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : allowDefault ? cfg.token : undefined;
     if (!token) {
-      return send(res, 401, { jsonrpc: "2.0", error: { code: -32001, message: "Envie Authorization: Bearer <token do PMBr>" }, id: null }, {
+      return send(res, 401, { jsonrpc: "2.0", error: { code: -32001, message: "Send Authorization: Bearer <PMBr token>" }, id: null }, {
         "WWW-Authenticate": 'Bearer realm="pmbr"',
       });
     }
@@ -72,10 +75,13 @@ if (!args.http) {
       for await (const c of req) chunks.push(c);
       body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "null");
     } catch {
-      return send(res, 400, { jsonrpc: "2.0", error: { code: -32700, message: "JSON inválido" }, id: null });
+      return send(res, 400, { jsonrpc: "2.0", error: { code: -32700, message: "Invalid JSON" }, id: null });
     }
 
-    const server = buildServer(createApi({ url: cfg.url, token }), cfg);
+    // idioma: Accept-Language da requisição, senão o do servidor
+    const al = req.headers["accept-language"];
+    const lang = al ? normalizeLang(al) : cfg.lang;
+    const server = buildServer(createApi({ url: cfg.url, token, lang }), { ...cfg, lang });
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     res.on("close", () => {
       transport.close();
@@ -86,13 +92,13 @@ if (!args.http) {
       await server.connect(transport);
       await transport.handleRequest(req, res, body);
     } catch (e) {
-      log("erro:", e);
-      if (!res.headersSent) send(res, 500, { jsonrpc: "2.0", error: { code: -32603, message: "Erro interno" }, id: null });
+      log("error:", e);
+      if (!res.headersSent) send(res, 500, { jsonrpc: "2.0", error: { code: -32603, message: "Internal error" }, id: null });
     }
   });
 
   http.listen(port, host, () => {
-    log(`v${VERSION} pronto (HTTP) em http://${host}:${port}${path} → API ${cfg.url}`);
-    if (allowDefault) log("AVISO: requisições sem Authorization usarão o token local.");
+    log(`v${VERSION} ready (HTTP, ${cfg.lang}) at http://${host}:${port}${path} → API ${cfg.url}`);
+    if (allowDefault) log("WARNING: requests without Authorization will use the local token.");
   });
 }

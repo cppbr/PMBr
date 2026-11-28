@@ -251,6 +251,29 @@ if (only !== "http") {
       stderr: "inherit",
     }));
 }
+if (only !== "http") {
+  // idioma: inglês por padrão; --lang pt-BR traduz descrições e mensagens (inclusive erros da API)
+  console.log("\n[idioma]");
+  for (const [lang, word, apiErr] of [
+    [undefined, "Lists issues", "not found"],
+    ["pt-BR", "Lista issues", "não encontrada"],
+  ]) {
+    const client = new Client({ name: "pmbr-smoke-lang", version: "0.0.0" });
+    await client.connect(
+      new StdioClientTransport({
+        command: process.execPath,
+        args: [serverPath, ...(profile ? ["--profile", profile] : []), ...(lang ? ["--lang", lang] : [])],
+        stderr: "ignore",
+      }),
+    );
+    const { tools } = await client.listTools();
+    const desc = tools.find((t) => t.name === "list_issues")?.description ?? "";
+    check(desc.startsWith(word), `${lang ?? "padrão"}: descrição → "${desc.slice(0, 30)}…"`);
+    const err = await call(client, "get_issue", { identifier: "PMB-999999" });
+    check(err.error?.includes(apiErr), `${lang ?? "padrão"}: erro da API → ${err.error}`);
+    await client.close();
+  }
+}
 if (only !== "stdio") {
   const port = process.env.PMBR_MCP_PORT ?? 4100;
   await run(

@@ -1,4 +1,5 @@
-export type User = { id: string; email: string; name: string };
+import { getLocale, N_, t } from "./i18n";
+export type User = { id: string; email: string; name: string; locale?: string | null };
 export type StatusType = "backlog" | "unstarted" | "started" | "completed" | "canceled";
 export type Status = { id: string; name: string; type: StatusType; color: string; position: number };
 export type Label = { id: string; name: string; color: string };
@@ -101,6 +102,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     headers: {
       ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      "Accept-Language": getLocale(),
     },
     body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
   });
@@ -115,10 +117,11 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   return data as T;
 }
 
-export const PRIORITIES = [
-  { value: 0, label: "Sem prioridade" },
-  { value: 1, label: "Urgente" },
-  { value: 2, label: "Alta" },
-  { value: 3, label: "Média" },
-  { value: 4, label: "Baixa" },
-];
+const PRIORITY_LABELS = [N_("No priority"), N_("Urgent"), N_("High"), N_("Medium"), N_("Low")];
+/** rótulos traduzidos no idioma atual (getter) */
+export const PRIORITIES = PRIORITY_LABELS.map((l, value) => ({
+  value,
+  get label() {
+    return t(l);
+  },
+}));

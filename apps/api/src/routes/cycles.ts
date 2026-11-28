@@ -11,6 +11,7 @@ import {
 } from "../cycles.js";
 import { addDays, DAY_MS, parseDay, today } from "../dates.js";
 import { prisma } from "../db.js";
+import { fail } from "../i18n.js";
 
 const day = z.string().transform(parseDay);
 const OPEN_TYPES = ["backlog", "unstarted", "started"] as const;
@@ -25,7 +26,7 @@ export async function cycleRoutes(app: FastifyInstance) {
   /** Ciclos do projeto (mais recente primeiro) com contagem e progresso. */
   app.get<{ Params: { key: string } }>("/api/projects/:key/cycles", async (req, reply) => {
     const project = await findProject(req.params.key);
-    if (!project) return reply.code(404).send({ error: "Projeto não encontrado" });
+    if (!project) throw fail(404, "project_not_found", { key: req.params.key });
     const cycles = await prisma.cycle.findMany({
       where: { projectId: project.id },
       orderBy: { startsAt: "desc" },
@@ -48,7 +49,7 @@ export async function cycleRoutes(app: FastifyInstance) {
       })
       .parse(req.body ?? {});
     const project = await findProject(req.params.key);
-    if (!project) return reply.code(404).send({ error: "Projeto não encontrado" });
+    if (!project) throw fail(404, "project_not_found", { key: req.params.key });
     const cycle = await prisma.$transaction((tx) => createCycle(project.id, body, tx));
     return reply.code(201).send({ cycle: serializeCycle(cycle) });
   });
@@ -58,7 +59,7 @@ export async function cycleRoutes(app: FastifyInstance) {
       where: { id: req.params.id },
       include: { project: { select: { key: true } } },
     });
-    if (!cycle) return reply.code(404).send({ error: "Ciclo não encontrado" });
+    if (!cycle) throw fail(404, "cycle_not_found");
     const counts = await cycleCounts([cycle.id]);
     return { cycle: serializeCycle(cycle, counts.get(cycle.id)) };
   });
@@ -68,7 +69,7 @@ export async function cycleRoutes(app: FastifyInstance) {
       .object({ name: z.string().max(60).optional(), startsAt: day.optional(), endsAt: day.optional() })
       .parse(req.body ?? {});
     const existing = await prisma.cycle.findUnique({ where: { id: req.params.id } });
-    if (!existing) return reply.code(404).send({ error: "Ciclo não encontrado" });
+    if (!existing) throw fail(404, "cycle_not_found");
     const startsAt = body.startsAt ?? existing.startsAt;
     const endsAt = body.endsAt ?? existing.endsAt;
     await assertNoOverlap(existing.projectId, startsAt, endsAt, existing.id);
@@ -94,7 +95,7 @@ export async function cycleRoutes(app: FastifyInstance) {
   app.post<{ Params: { id: string } }>("/api/cycles/:id/rollover", async (req, reply) => {
     const { to } = z.object({ to: z.string().optional() }).parse(req.body ?? {});
     const from = await prisma.cycle.findUnique({ where: { id: req.params.id } });
-    if (!from) return reply.code(404).send({ error: "Ciclo não encontrado" });
+    if (!from) throw fail(404, "cycle_not_found");
 
     let target = to
       ? await prisma.cycle.findFirst({ where: { id: to, projectId: from.projectId } })
@@ -102,8 +103,8 @@ export async function cycleRoutes(app: FastifyInstance) {
           where: { projectId: from.projectId, startsAt: { gt: from.endsAt } },
           orderBy: { startsAt: "asc" },
         });
-    if (to && !target) return reply.code(400).send({ error: "Ciclo de destino não encontrado neste projeto" });
-    if (target?.id === from.id) return reply.code(400).send({ error: "Destino igual à origem" });
+    if (to && !target) throw fail(400, "target_cycle_not_found");
+    if (target?.id === from.id) throw fail(400, "same_cycle");
     if (!target) {
       const length = Math.round((from.endsAt.getTime() - from.startsAt.getTime()) / DAY_MS);
       const after = addDays(from.endsAt, 1);

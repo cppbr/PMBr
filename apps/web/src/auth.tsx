@@ -1,6 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { api, ApiError, getToken, setToken, type User } from "./api";
+import { setLocale } from "./i18n";
+
+// idioma salvo na conta vence a escolha local; sem preferência na conta, mantém a local/navegador
+const applyUserLocale = (u: User) => u.locale && setLocale(u.locale);
 
 type AuthCtx = {
   user: User | null;
@@ -8,6 +12,8 @@ type AuthCtx = {
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  /** null = seguir o navegador */
+  setUserLocale: (locale: string | null) => Promise<void>;
 };
 
 const Ctx = createContext<AuthCtx>(null!);
@@ -28,6 +34,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       api<{ user: User }>("/api/auth/me")
         .then((r) => {
           if (cancelled) return;
+          applyUserLocale(r.user);
           setUser(r.user);
           setLoading(false);
         })
@@ -50,6 +57,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = useCallback(async (email: string, password: string) => {
     const r = await api<{ user: User; token: string }>("/api/auth/login", { method: "POST", body: { email, password } });
     setToken(r.token);
+    applyUserLocale(r.user);
     setUser(r.user);
   }, []);
 
@@ -69,5 +77,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     qc.clear();
   }, [qc]);
 
-  return <Ctx.Provider value={{ user, loading, login, register, logout }}>{children}</Ctx.Provider>;
+  const setUserLocale = useCallback(async (locale: string | null) => {
+    const r = await api<{ user: User }>("/api/auth/me", { method: "PATCH", body: { locale } });
+    setUser(r.user);
+    setLocale(locale);
+  }, []);
+
+  return <Ctx.Provider value={{ user, loading, login, register, logout, setUserLocale }}>{children}</Ctx.Provider>;
 }

@@ -1,8 +1,8 @@
 import type { Cycle, CycleStatus } from "../api";
+import { fmtDay as fmtUtcDay, t } from "../i18n";
 
-/** "2026-11-28" → "28 nov" (datas de dia são UTC; não converter para o fuso local) */
-export const fmtDay = (d: string) =>
-  new Date(`${d}T00:00:00Z`).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", timeZone: "UTC" }).replace(".", "");
+/** "2026-11-28" → "28 nov" / "Nov 28" (datas de dia são UTC; não converter para o fuso local) */
+export const fmtDay = (d: string) => fmtUtcDay(`${d.slice(0, 10)}T00:00:00Z`).replace(".", "");
 
 export const fmtRange = (a: string, b: string) => `${fmtDay(a)} – ${fmtDay(b)}`;
 
@@ -15,7 +15,11 @@ export function CycleIcon({ size = 13 }: { size?: number }) {
   );
 }
 
-const STATUS_LABEL: Record<CycleStatus, string> = { current: "Atual", upcoming: "Próximo", completed: "Concluído" };
+const STATUS_LABEL: Record<CycleStatus, () => string> = {
+  current: () => t("Current"),
+  upcoming: () => t("Upcoming"),
+  completed: () => t("Completed"),
+};
 const STATUS_CLS: Record<CycleStatus, string> = {
   current: "border-accent/50 bg-accent/15 text-fg",
   upcoming: "border-line text-muted",
@@ -23,7 +27,7 @@ const STATUS_CLS: Record<CycleStatus, string> = {
 };
 
 export const CycleStatusBadge = ({ status }: { status: CycleStatus }) => (
-  <span className={`rounded-full border px-2 py-0.5 text-[11px] ${STATUS_CLS[status]}`}>{STATUS_LABEL[status]}</span>
+  <span className={`rounded-full border px-2 py-0.5 text-[11px] ${STATUS_CLS[status]}`}>{STATUS_LABEL[status]()}</span>
 );
 
 /** Barra de progresso: concluídas (cheio) + em andamento (meio-tom). Canceladas ficam fora do total. */
@@ -38,7 +42,7 @@ export function CycleProgress({ cycle }: { cycle: Cycle }) {
       aria-valuenow={cycle.progress}
       aria-valuemin={0}
       aria-valuemax={100}
-      aria-label={`${cycle.displayName}: ${cycle.progress}% concluído`}
+      aria-label={t("{name}: {pct}% done", { name: cycle.displayName, pct: cycle.progress })}
     >
       <div className="bg-accent" style={{ width: `${done}%` }} />
       <div className="bg-amber-400/70" style={{ width: `${started}%` }} />

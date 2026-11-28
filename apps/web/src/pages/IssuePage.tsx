@@ -10,26 +10,27 @@ import { useActivity, useComments, useCycles, useIssue, useProject, useUpdateIss
 import { useHotkeys } from "../hotkeys";
 import { appendText } from "../mdImport";
 import { useContextIssue } from "../palette/PaletteProvider";
+import { fmtDateTime, t } from "../i18n";
 
-const fmt = (d: string) =>
-  new Date(d).toLocaleString("pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+const fmt = fmtDateTime;
 
-const FIELD_NAMES: Record<string, string> = {
-  title: "o título",
-  description: "a descrição",
-  status: "o status",
-  priority: "a prioridade",
-  assignee: "o responsável",
-  dueDate: "o prazo",
-  labels: "as labels",
-  cycle: "o ciclo",
+const CHANGED: Record<string, () => string> = {
+  title: () => t("changed the title"),
+  description: () => t("changed the description"),
+  status: () => t("changed the status"),
+  priority: () => t("changed the priority"),
+  assignee: () => t("changed the assignee"),
+  dueDate: () => t("changed the due date"),
+  labels: () => t("changed the labels"),
+  cycle: () => t("changed the cycle"),
 };
 
 function describe(a: Activity) {
-  if (a.action === "created") return "criou a issue";
+  if (a.action === "created") return t("created the issue");
   if (!a.field) return a.action;
-  if (a.field === "description" || a.field === "title") return `alterou ${FIELD_NAMES[a.field]}`;
-  return `alterou ${FIELD_NAMES[a.field] ?? a.field}: ${a.fromValue ?? "—"} → ${a.toValue ?? "—"}`;
+  const changed = CHANGED[a.field]?.() ?? t("changed {field}", { field: a.field });
+  if (a.field === "description" || a.field === "title") return changed;
+  return `${changed}: ${a.fromValue ?? "—"} → ${a.toValue ?? "—"}`;
 }
 
 export function IssuePage() {
@@ -99,7 +100,7 @@ export function IssuePage() {
   };
   const dirty = !!issue && (title.trim() !== issue.title || description !== issue.description);
   const cancelEdit = () => {
-    if (dirty && !confirm("Descartar as alterações?")) return;
+    if (dirty && !confirm(t("Discard your changes?"))) return;
     setEditing(false);
   };
   const saveEdit = () => {
@@ -144,7 +145,7 @@ export function IssuePage() {
   });
 
   if (error) return <p className="p-8 text-red-400">{error.message}</p>;
-  if (!issue) return <p className="p-8 text-muted">Carregando…</p>;
+  if (!issue) return <p className="p-8 text-muted">{t("Loading…")}</p>;
 
   const patch = (p: Parameters<typeof update.mutate>[0]["patch"]) => update.mutate({ identifier, patch: p });
   const labelNames = issue.labels.map((l) => l.name);
@@ -171,7 +172,7 @@ export function IssuePage() {
           {editing ? (
             <form
               className="flex flex-col gap-3"
-              aria-label="Editar issue"
+              aria-label={t("Edit issue")}
               onSubmit={(e) => {
                 e.preventDefault();
                 saveEdit();
@@ -190,7 +191,7 @@ export function IssuePage() {
               <textarea
                 ref={titleRef}
                 rows={1}
-                aria-label="Título"
+                aria-label={t("Title")}
                 className="input resize-none overflow-hidden text-xl font-semibold sm:text-2xl"
                 value={title}
                 onChange={(e) => setTitle(e.target.value.replace(/\s*\n\s*/g, " "))}
@@ -199,21 +200,21 @@ export function IssuePage() {
                 }}
               />
               <MarkdownEditor
-                ariaLabel="Descrição"
+                ariaLabel={t("Description")}
                 className="min-h-48"
-                placeholder="Adicione uma descrição (Markdown)…"
+                placeholder={t("Add a description (Markdown)…")}
                 value={description}
                 onChange={setDescription}
                 onImport={(text) => setDescription((d) => appendText(d, text))}
               />
               {update.error && <p className="text-sm text-red-400">{update.error.message}</p>}
               <div className="flex items-center justify-end gap-2">
-                <span className="mr-auto hidden text-xs text-muted sm:inline">Ctrl+Enter salva · Esc cancela</span>
+                <span className="mr-auto hidden text-xs text-muted sm:inline">{t("Ctrl+Enter saves · Esc cancels")}</span>
                 <button type="button" className="btn btn-ghost" onClick={cancelEdit}>
-                  Cancelar
+                  {t("Cancel")}
                 </button>
                 <button className="btn btn-primary" disabled={!title.trim() || update.isPending}>
-                  {update.isPending ? "Salvando…" : "Salvar"}
+                  {update.isPending ? t("Saving…") : t("Save")}
                 </button>
               </div>
             </form>
@@ -221,8 +222,8 @@ export function IssuePage() {
             <>
               <div className="flex items-start gap-3">
                 <h1 className="min-w-0 flex-1 break-words text-xl font-semibold sm:text-2xl">{issue.title}</h1>
-                <button className="btn btn-ghost shrink-0 border border-line" onClick={startEdit} title="Editar (E)">
-                  <PencilIcon /> Editar
+                <button className="btn btn-ghost shrink-0 border border-line" onClick={startEdit} title={t("Edit (E)")}>
+                  <PencilIcon /> {t("Edit")}
                 </button>
               </div>
               <div className="mt-3 sm:mt-4">
@@ -230,7 +231,7 @@ export function IssuePage() {
                   <Markdown>{issue.description}</Markdown>
                 ) : (
                   <button className="w-full py-2 text-left text-muted hover:text-fg" onClick={startEdit}>
-                    Adicione uma descrição (Markdown)…
+                    {t("Add a description (Markdown)…")}
                   </button>
                 )}
               </div>
@@ -241,13 +242,13 @@ export function IssuePage() {
 
       <aside
         className="@container border-y border-line bg-panel text-sm lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:border-y-0 lg:border-l"
-        aria-label="Propriedades"
+        aria-label={t("Properties")}
       >
         <div className="p-4 sm:px-8 lg:sticky lg:top-0 lg:p-5">
         {/* colunas pela largura do próprio painel (container query), não da tela */}
         <dl className="grid grid-cols-2 gap-x-3 gap-y-3 @xl:grid-cols-4 lg:flex lg:flex-col lg:gap-4">
           <div>
-            <dt className="mb-1 text-xs text-muted">Status</dt>
+            <dt className="mb-1 text-xs text-muted">{t("Status")}</dt>
             <dd className="flex items-center gap-2">
               <StatusIcon status={issue.status} />
               <select className="input py-1" value={issue.statusId} onChange={(e) => patch({ statusId: e.target.value })}>
@@ -260,7 +261,7 @@ export function IssuePage() {
             </dd>
           </div>
           <div>
-            <dt className="mb-1 text-xs text-muted">Prioridade</dt>
+            <dt className="mb-1 text-xs text-muted">{t("Priority")}</dt>
             <dd className="flex items-center gap-2">
               <PriorityIcon priority={issue.priority} />
               <select className="input py-1" value={issue.priority} onChange={(e) => patch({ priority: Number(e.target.value) })}>
@@ -273,7 +274,7 @@ export function IssuePage() {
             </dd>
           </div>
           <div>
-            <dt className="mb-1 text-xs text-muted">Responsável</dt>
+            <dt className="mb-1 text-xs text-muted">{t("Assignee")}</dt>
             <dd className="flex items-center gap-2">
               <Avatar user={issue.assignee} />
               <select
@@ -281,7 +282,7 @@ export function IssuePage() {
                 value={issue.assignee?.id ?? ""}
                 onChange={(e) => patch({ assigneeId: e.target.value || null })}
               >
-                <option value="">Sem responsável</option>
+                <option value="">{t("No assignee")}</option>
                 {users?.map((u) => (
                   <option key={u.id} value={u.id}>
                     {u.name}
@@ -291,7 +292,7 @@ export function IssuePage() {
             </dd>
           </div>
           <div>
-            <dt className="mb-1 text-xs text-muted">Prazo</dt>
+            <dt className="mb-1 text-xs text-muted">{t("Due date")}</dt>
             <dd>
               <input
                 type="date"
@@ -302,16 +303,16 @@ export function IssuePage() {
             </dd>
           </div>
           <div>
-            <dt className="mb-1 text-xs text-muted">Ciclo</dt>
+            <dt className="mb-1 text-xs text-muted">{t("Cycle")}</dt>
             <dd className="flex items-center gap-2 text-muted">
               <CycleIcon />
               <select
                 className="input py-1"
                 value={issue.cycle?.id ?? ""}
                 onChange={(e) => patch({ cycle: e.target.value || null })}
-                aria-label="Ciclo"
+                aria-label={t("Cycle")}
               >
-                <option value="">Sem ciclo</option>
+                <option value="">{t("No cycle")}</option>
                 {cycles
                   ?.filter((c) => c.status !== "completed" || c.id === issue.cycle?.id)
                   .slice()
@@ -319,20 +320,20 @@ export function IssuePage() {
                   .map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.displayName}
-                      {c.status === "current" ? " (atual)" : c.status === "completed" ? " (concluído)" : ""} · {fmtRange(c.startsAt, c.endsAt)}
+                      {c.status === "current" ? ` (${t("current")})` : c.status === "completed" ? ` (${t("completed")})` : ""} · {fmtRange(c.startsAt, c.endsAt)}
                     </option>
                   ))}
               </select>
             </dd>
           </div>
           <div className="col-span-full">
-            <dt className="mb-1 text-xs text-muted">Labels</dt>
+            <dt className="mb-1 text-xs text-muted">{t("Labels")}</dt>
             <dd className="flex flex-wrap gap-1.5">
               {issue.labels.map((l) => (
                 <button
                   key={l.id}
                   className="chip hover:border-red-400/60"
-                  title="Remover"
+                  title={t("Remove")}
                   onClick={() => patch({ labels: labelNames.filter((n) => n !== l.name) })}
                 >
                   <span className="h-2 w-2 rounded-full" style={{ background: l.color }} />
@@ -352,7 +353,7 @@ export function IssuePage() {
               <input
                 className="input py-1"
                 list="labels"
-                placeholder="Adicionar label…"
+                placeholder={t("Add label…")}
                 value={labelInput}
                 onChange={(e) => setLabelInput(e.target.value)}
               />
@@ -365,40 +366,40 @@ export function IssuePage() {
           </div>
           <div className="col-span-full flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-3 text-xs text-muted lg:block lg:pt-4">
             <p>
-              Criada por {issue.creator.name} · {fmt(issue.createdAt)}
+              {t("Created by {name}", { name: issue.creator.name })} · {fmt(issue.createdAt)}
             </p>
-            <p className="lg:mt-1">Atualizada {fmt(issue.updatedAt)}</p>
+            <p className="lg:mt-1">{t("Updated {date}", { date: fmt(issue.updatedAt) })}</p>
             <button
               className="btn btn-ghost ml-auto px-2 text-red-400 hover:text-red-300 lg:ml-0 lg:mt-4 lg:w-full lg:justify-center"
-              onClick={() => confirm(`Excluir ${issue.identifier}? Isso não pode ser desfeito.`) && remove.mutate()}
+              onClick={() => confirm(t("Delete {id}? This cannot be undone.", { id: issue.identifier })) && remove.mutate()}
             >
-              Excluir issue
+              {t("Delete issue")}
             </button>
           </div>
         </dl>
         </div>
       </aside>
 
-      <section className="w-full min-w-0 lg:col-start-1 lg:row-start-3" aria-label="Atividade">
+      <section className="w-full min-w-0 lg:col-start-1 lg:row-start-3" aria-label={t("Activity")}>
         <div className="mx-auto max-w-3xl px-4 pb-10 sm:px-8">
-          <h3 className="mt-6 text-sm font-medium lg:mt-8 lg:border-t lg:border-line lg:pt-6">Atividade</h3>
+          <h3 className="mt-6 text-sm font-medium lg:mt-8 lg:border-t lg:border-line lg:pt-6">{t("Activity")}</h3>
           <ul className="mt-3 flex flex-col gap-3">
-            {timeline.map((t) =>
-              t.kind === "comment" ? (
-                <li key={t.c.id} className="rounded-lg border border-line bg-panel p-3">
+            {timeline.map((item) =>
+              item.kind === "comment" ? (
+                <li key={item.c.id} className="rounded-lg border border-line bg-panel p-3">
                   <div className="mb-1.5 flex flex-wrap items-center gap-2 text-xs text-muted">
-                    <Avatar user={t.c.author} size={18} />
-                    <span className="font-medium text-fg">{t.c.author.name}</span>
-                    {fmt(t.c.createdAt)}
+                    <Avatar user={item.c.author} size={18} />
+                    <span className="font-medium text-fg">{item.c.author.name}</span>
+                    {fmt(item.c.createdAt)}
                   </div>
-                  <Markdown className="text-sm">{t.c.body}</Markdown>
+                  <Markdown className="text-sm">{item.c.body}</Markdown>
                 </li>
               ) : (
-                <li key={t.a.id} className="flex items-start gap-2 px-1 text-xs text-muted">
-                  <Avatar user={t.a.actor} size={16} />
+                <li key={item.a.id} className="flex items-start gap-2 px-1 text-xs text-muted">
+                  <Avatar user={item.a.actor} size={16} />
                   <span className="min-w-0 break-words">
-                    <span className="text-fg/80">{t.a.actor.name}</span> {describe(t.a)}
-                    <span className="whitespace-nowrap"> · {fmt(t.a.createdAt)}</span>
+                    <span className="text-fg/80">{item.a.actor.name}</span> {describe(item.a)}
+                    <span className="whitespace-nowrap"> · {fmt(item.a.createdAt)}</span>
                   </span>
                 </li>
               ),
@@ -412,9 +413,9 @@ export function IssuePage() {
             }}
           >
             <MarkdownEditor
-              ariaLabel="Comentário"
+              ariaLabel={t("Comment")}
               className="min-h-20"
-              placeholder="Escreva um comentário… (Ctrl+Enter envia)"
+              placeholder={t("Write a comment… (Ctrl+Enter sends)")}
               value={comment}
               onChange={setComment}
               onImport={(text) => setComment((c) => appendText(c, text))}
@@ -423,7 +424,7 @@ export function IssuePage() {
               }}
             />
             <button className="btn btn-primary self-end" disabled={!comment.trim() || addComment.isPending}>
-              Comentar
+              {t("Comment")}
             </button>
           </form>
         </div>

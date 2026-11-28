@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Navigate } from "react-router";
 import { useAuth } from "../auth";
+import { t } from "../i18n";
 
 export function LoginPage() {
   const { user, login, register } = useAuth();
@@ -35,27 +36,27 @@ export function LoginPage() {
           <span className="text-lg font-semibold">PMBr</span>
         </div>
         {mode === "register" && (
-          <input className="input" placeholder="Nome" value={name} onChange={(e) => setName(e.target.value)} />
+          <input className="input" placeholder={t("Name")} value={name} onChange={(e) => setName(e.target.value)} />
         )}
         <input className="input" type="email" placeholder="E-mail" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
         <input
           className="input"
           type="password"
-          placeholder="Senha"
+          placeholder={t("Password")}
           autoComplete={mode === "login" ? "current-password" : "new-password"}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
         {error && <p className="text-sm text-red-400">{error}</p>}
         <button className="btn btn-primary justify-center" disabled={busy}>
-          {mode === "login" ? "Entrar" : "Criar conta"}
+          {mode === "login" ? t("Sign in") : t("Create account")}
         </button>
         <button
           type="button"
           className="text-xs text-muted hover:text-fg"
           onClick={() => setMode(mode === "login" ? "register" : "login")}
         >
-          {mode === "login" ? "Não tem conta? Criar conta" : "Já tem conta? Entrar"}
+          {mode === "login" ? t("No account? Create one") : t("Have an account? Sign in")}
         </button>
       </form>
     </div>

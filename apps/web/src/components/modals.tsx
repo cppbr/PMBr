@@ -5,6 +5,7 @@ import { api, PRIORITIES, type Issue, type Project } from "../api";
 import { useProject, useProjects, useUsers } from "../hooks";
 import { appendText, splitTitle } from "../mdImport";
 import { MarkdownEditor } from "./MarkdownEditor";
+import { t } from "../i18n";
 
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   useEffect(() => {
@@ -64,7 +65,7 @@ export function NewProjectModal({ onClose }: { onClose: () => void }) {
   });
 
   return (
-    <Modal title="Novo projeto" onClose={onClose}>
+    <Modal title={t("New project")} onClose={onClose}>
       <form
         className="flex flex-col gap-3"
         onSubmit={(e) => {
@@ -72,11 +73,11 @@ export function NewProjectModal({ onClose }: { onClose: () => void }) {
           create.mutate();
         }}
       >
-        <input className="input" autoFocus placeholder="Nome do projeto" value={name} onChange={(e) => setName(e.target.value)} />
+        <input className="input" autoFocus placeholder={t("Project name")} value={name} onChange={(e) => setName(e.target.value)} />
         <div className="flex gap-3">
           <input
             className="input font-mono uppercase"
-            placeholder="Chave (ex.: PMB)"
+            placeholder={t("Key (e.g. PMB)")}
             value={keyTouched ? key : autoKey}
             onChange={(e) => {
               setKeyTouched(true);
@@ -85,14 +86,14 @@ export function NewProjectModal({ onClose }: { onClose: () => void }) {
           />
           <input type="color" className="h-9 w-12 cursor-pointer rounded-md border border-line bg-panel-2" value={color} onChange={(e) => setColor(e.target.value)} />
         </div>
-        <textarea className="input min-h-20" placeholder="Descrição (opcional)" value={description} onChange={(e) => setDescription(e.target.value)} />
+        <textarea className="input min-h-20" placeholder={t("Description (optional)")} value={description} onChange={(e) => setDescription(e.target.value)} />
         {create.error && <p className="text-sm text-red-400">{create.error.message}</p>}
         <div className="flex justify-end gap-2">
           <button type="button" className="btn btn-ghost" onClick={onClose}>
-            Cancelar
+            {t("Cancel")}
           </button>
           <button className="btn btn-primary" disabled={!name || create.isPending}>
-            Criar projeto
+            {t("Create project")}
           </button>
         </div>
       </form>
@@ -146,9 +147,9 @@ export function NewIssueModal({
   });
 
   return (
-    <Modal title={fixedProject ? `Nova issue · ${fixedProject}` : "Nova issue"} onClose={onClose}>
+    <Modal title={fixedProject ? `${t("New issue")} · ${fixedProject}` : t("New issue")} onClose={onClose}>
       {!fixedProject && (
-        <select className="input mb-3" value={projectKey} onChange={(e) => setChosenProject(e.target.value)} aria-label="Projeto">
+        <select className="input mb-3" value={projectKey} onChange={(e) => setChosenProject(e.target.value)} aria-label={t("Project")}>
           {projects?.map((p) => (
             <option key={p.key} value={p.key}>
               {p.name} ({p.key})
@@ -163,11 +164,11 @@ export function NewIssueModal({
           create.mutate();
         }}
       >
-        <input className="input text-base" autoFocus placeholder="Título" value={title} onChange={(e) => setTitle(e.target.value)} />
+        <input className="input text-base" autoFocus placeholder={t("Title")} value={title} onChange={(e) => setTitle(e.target.value)} />
         <MarkdownEditor
-          ariaLabel="Descrição"
+          ariaLabel={t("Description")}
           className="min-h-28"
-          placeholder="Descrição (Markdown)"
+          placeholder={t("Description (Markdown)")}
           value={description}
           onChange={setDescription}
           onImport={(text) => {
@@ -184,7 +185,7 @@ export function NewIssueModal({
         />
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           <select className="input" value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="">Status padrão (Todo)</option>
+            <option value="">{t("Default status (Todo)")}</option>
             {project?.statuses?.map((s) => (
               <option key={s.id} value={s.name}>
                 {s.name}
@@ -199,7 +200,7 @@ export function NewIssueModal({
             ))}
           </select>
           <select className="input" value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)}>
-            <option value="">Sem responsável</option>
+            <option value="">{t("No assignee")}</option>
             {users?.map((u) => (
               <option key={u.id} value={u.id}>
                 {u.name}
@@ -209,12 +210,12 @@ export function NewIssueModal({
         </div>
         {create.error && <p className="text-sm text-red-400">{create.error.message}</p>}
         <div className="flex items-center justify-end gap-2">
-          <span className="mr-auto hidden text-xs text-muted sm:inline">Ctrl+Enter para criar</span>
+          <span className="mr-auto hidden text-xs text-muted sm:inline">{t("Ctrl+Enter to create")}</span>
           <button type="button" className="btn btn-ghost" onClick={onClose}>
-            Cancelar
+            {t("Cancel")}
           </button>
           <button className="btn btn-primary" disabled={!title || create.isPending}>
-            Criar issue
+            {t("Create issue")}
           </button>
         </div>
       </form>

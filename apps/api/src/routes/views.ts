@@ -5,6 +5,7 @@ import { requireAuth } from "../auth.js";
 import { prisma } from "../db.js";
 import { issueFiltersSchema, type IssueFilters } from "../filters.js";
 import { userSelect } from "../serialize.js";
+import { fail } from "../i18n.js";
 
 // O projeto da visão vem de projectId; não guardamos "project" dentro dos filtros.
 const storedFilters = issueFiltersSchema.omit({ project: true });
@@ -62,7 +63,7 @@ export async function viewRoutes(app: FastifyInstance) {
     let projectId: string | null = null;
     if (body.project) {
       const p = await prisma.project.findUnique({ where: { key: body.project.toUpperCase() } });
-      if (!p) return reply.code(404).send({ error: `Projeto ${body.project} não encontrado` });
+      if (!p) throw fail(404, "project_not_found", { key: body.project });
       projectId = p.id;
     }
     const count = await prisma.view.count({ where: { projectId } });
@@ -75,14 +76,14 @@ export async function viewRoutes(app: FastifyInstance) {
 
   app.get<{ Params: { id: string } }>("/api/views/:id", async (req, reply) => {
     const view = await findView(req.params.id);
-    if (!view) return reply.code(404).send({ error: "Visão não encontrada" });
+    if (!view) throw fail(404, "view_not_found", { ref: req.params.id });
     return { view: serialize(view) };
   });
 
   app.patch<{ Params: { id: string } }>("/api/views/:id", async (req, reply) => {
     const body = viewBody.omit({ project: true }).partial().parse(req.body);
     const existing = await prisma.view.findUnique({ where: { id: req.params.id } });
-    if (!existing) return reply.code(404).send({ error: "Visão não encontrada" });
+    if (!existing) throw fail(404, "view_not_found", { ref: req.params.id });
     const view = await prisma.view.update({ where: { id: existing.id }, data: body, include: viewInclude });
     return { view: serialize(view) };
   });

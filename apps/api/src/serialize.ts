@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { cycleName } from "./cycles.js";
 
 export const userSelect = { id: true, email: true, name: true } as const;
 
@@ -24,7 +25,7 @@ export function serializeIssue(issue: IssueWithRelations) {
       ? {
           id: cycle.id,
           number: cycle.number,
-          name: cycle.name || `Ciclo ${cycle.number}`,
+          name: cycleName(cycle),
           startsAt: cycle.startsAt.toISOString().slice(0, 10),
           endsAt: cycle.endsAt.toISOString().slice(0, 10),
         }

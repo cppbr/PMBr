@@ -7,6 +7,7 @@ import { prisma } from "../db.js";
 import { buildIssueOrder, buildIssueWhere, filtersFromQuery, mergeFilters, sortByPriority } from "../filters.js";
 import { issueInclude, parseIdentifier, serializeIssue, userSelect } from "../serialize.js";
 import { findView, viewFilters } from "./views.js";
+import { fail, t } from "../i18n.js";
 
 /** Campos de issue aceitos tanto por ID quanto por nome (facilita CLI e agentes). */
 const issueFields = {
@@ -51,7 +52,7 @@ async function resolveAssignee(req: FastifyRequest, input: { assigneeId?: string
   if (input.assignee === null || input.assignee === "") return null;
   if (input.assignee === "me") return req.user.id;
   const user = await prisma.user.findUnique({ where: { email: input.assignee.toLowerCase() } });
-  if (!user) throw Object.assign(new Error(`Usuário ${input.assignee} não encontrado`), { statusCode: 400 });
+  if (!user) throw fail(400, "user_not_found", { user: String(input.assignee) });
   return user.id;
 }
 
@@ -78,7 +79,7 @@ async function loadIssue(identifier: string, reply: FastifyReply) {
       })
     : await prisma.issue.findUnique({ where: { id: identifier }, include: issueInclude });
   if (!issue) {
-    reply.code(404).send({ error: `Issue ${identifier} não encontrada` });
+    reply.code(404).send({ error: t("issue_not_found", { id: identifier }), code: "issue_not_found" });
     return null;
   }
   return issue;
@@ -98,7 +99,7 @@ export async function issueRoutes(app: FastifyInstance) {
     const viewRef = typeof req.query.view === "string" ? req.query.view : undefined;
     if (viewRef) {
       const view = await findView(viewRef, filters.project);
-      if (!view) return reply.code(404).send({ error: `Visão "${viewRef}" não encontrada` });
+      if (!view) throw fail(404, "view_not_found", { ref: viewRef });
       filters = mergeFilters(viewFilters(view), filters);
     }
     const take = Math.min(Number(req.query.limit) || 500, 1000);
@@ -115,15 +116,15 @@ export async function issueRoutes(app: FastifyInstance) {
   app.post("/api/issues", async (req, reply) => {
     const body = issueCreate.parse(req.body);
     const project = await prisma.project.findUnique({ where: { key: body.project.toUpperCase() } });
-    if (!project) return reply.code(404).send({ error: `Projeto ${body.project} não encontrado` });
+    if (!project) throw fail(404, "project_not_found", { key: body.project });
 
     let status = await resolveStatus(project, body);
-    if (status === null) return reply.code(400).send({ error: "Status inválido para este projeto" });
+    if (status === null) throw fail(400, "invalid_status");
     status ??= await prisma.status.findFirst({
       where: { projectId: project.id, type: "unstarted" },
       orderBy: { position: "asc" },
     });
-    if (!status) return reply.code(400).send({ error: "Projeto sem status configurado" });
+    if (!status) throw fail(400, "project_without_status");
 
     const assigneeId = await resolveAssignee(req, body);
     const labels = await resolveLabels(project, body.labels);
@@ -183,7 +184,7 @@ export async function issueRoutes(app: FastifyInstance) {
       changes.push({ field: "description", fromValue: null, toValue: null });
     }
     const status = await resolveStatus(issue.project, body);
-    if (status === null) return reply.code(400).send({ error: "Status inválido para este projeto" });
+    if (status === null) throw fail(400, "invalid_status");
     if (status && status.id !== issue.statusId) {
       data.statusId = status.id;
       data.completedAt = status.type === "completed" ? new Date() : null;

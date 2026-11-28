@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { MD_ACCEPT, readMarkdownFile } from "../mdImport";
 import { Markdown } from "./Markdown";
+import { t } from "../i18n";
 
 type Props = {
   value: string;
@@ -56,10 +57,10 @@ export function MarkdownEditor({ value, onChange, placeholder, className = "min-
     >
       <div className="flex items-center gap-1 border-b border-line px-2 py-1" role="tablist">
         <button type="button" role="tab" aria-selected={tab === "write"} className={tabCls("write")} onClick={() => setTab("write")}>
-          Escrever
+          {t("Write")}
         </button>
         <button type="button" role="tab" aria-selected={tab === "preview"} className={tabCls("preview")} onClick={() => setTab("preview")}>
-          Visualizar
+          {t("Preview")}
         </button>
         <span className="ml-auto flex items-center gap-2 text-xs text-muted">
           {onImport && (
@@ -67,17 +68,17 @@ export function MarkdownEditor({ value, onChange, placeholder, className = "min-
               <button
                 type="button"
                 className="rounded px-2 py-0.5 hover:bg-panel-2 hover:text-fg"
-                title="Importar o texto de um arquivo .md (o arquivo não é guardado). Também dá para arrastar e soltar."
+                title={t("Import the text of a .md file (the file itself is not stored). You can also drag and drop it.")}
                 onClick={() => fileRef.current?.click()}
               >
-                Importar .md
+                {t("Import .md")}
               </button>
               <input
                 ref={fileRef}
                 type="file"
                 accept={MD_ACCEPT}
                 className="hidden"
-                aria-label="Arquivo Markdown"
+                aria-label={t("Markdown file")}
                 onChange={(e) => {
                   importFile(e.target.files?.[0]);
                   e.target.value = "";
@@ -92,7 +93,7 @@ export function MarkdownEditor({ value, onChange, placeholder, className = "min-
         <textarea
           className={`block w-full resize-y bg-transparent px-3 py-2 text-base leading-relaxed outline-none placeholder:text-muted sm:text-sm ${className}`}
           aria-label={ariaLabel}
-          placeholder={dragging ? "Solte o arquivo .md aqui" : placeholder}
+          placeholder={dragging ? t("Drop the .md file here") : placeholder}
           value={value}
           autoFocus={autoFocus}
           onChange={(e) => onChange(e.target.value)}
@@ -101,7 +102,7 @@ export function MarkdownEditor({ value, onChange, placeholder, className = "min-
         />
       ) : (
         <div className={`px-3 py-2 ${className}`}>
-          {value.trim() ? <Markdown>{value}</Markdown> : <p className="text-sm text-muted">Nada para visualizar.</p>}
+          {value.trim() ? <Markdown>{value}</Markdown> : <p className="text-sm text-muted">{t("Nothing to preview.")}</p>}
         </div>
       )}
       {importError && (

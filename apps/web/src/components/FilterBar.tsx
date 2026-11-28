@@ -3,6 +3,7 @@ import { PRIORITIES, type LabelOption, type StatusOption, type User } from "../a
 import { useHotkeys } from "../hotkeys";
 import { activeCount, DUE_OPTIONS, SORT_OPTIONS, type Due, type Filters, type Sort } from "../filters";
 import { Avatar, PriorityIcon, StatusIcon } from "./icons";
+import { t, tn } from "../i18n";
 
 type Option<T> = { value: T; label: string; icon?: ReactNode };
 
@@ -60,7 +61,7 @@ function MultiFilter<T extends string | number>({
         {sel.length > 0 && (
           <span
             role="button"
-            aria-label={`Limpar ${label}`}
+            aria-label={t("Clear {filter}", { filter: label })}
             className="ml-0.5 text-muted hover:text-fg"
             onClick={(e) => {
               e.stopPropagation();
@@ -77,7 +78,7 @@ function MultiFilter<T extends string | number>({
             <input
               autoFocus
               className="input mb-1 py-1 text-xs"
-              placeholder="Filtrar…"
+              placeholder={t("Filter…")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -92,7 +93,7 @@ function MultiFilter<T extends string | number>({
                 </label>
               </li>
             ))}
-            {shown.length === 0 && <li className="px-2 py-1.5 text-xs text-muted">Nada encontrado</li>}
+            {shown.length === 0 && <li className="px-2 py-1.5 text-xs text-muted">{t("Nothing found")}</li>}
           </ul>
         </div>
       )}
@@ -134,10 +135,10 @@ function SearchBox({ value, onChange }: { value?: string; onChange: (q: string |
       first.current = false;
       return;
     }
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       if ((text.trim() || undefined) !== (value || undefined)) onChange(text.trim() || undefined);
     }, 250);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useHotkeys([{ keys: "/", handler: () => ref.current?.focus() }]);
@@ -148,7 +149,7 @@ function SearchBox({ value, onChange }: { value?: string; onChange: (q: string |
         ref={ref}
         type="search"
         className="input h-9 w-full py-0 pr-7 sm:h-7 sm:w-56 sm:text-xs"
-        placeholder="Buscar título, descrição, comentário…  /"
+        placeholder={t("Search title, description, comments…  /")}
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
@@ -162,7 +163,7 @@ function SearchBox({ value, onChange }: { value?: string; onChange: (q: string |
       {text && (
         <button
           className="absolute right-2 top-1/2 -translate-y-1/2 text-muted hover:text-fg"
-          aria-label="Limpar busca"
+          aria-label={t("Clear search")}
           onClick={() => {
             setText("");
             onChange(undefined);
@@ -211,7 +212,7 @@ export function FilterBar({
         onChange={(v) => set("status", v)}
       />
       <MultiFilter
-        label="Prioridade"
+        label={t("Priority")}
         options={[1, 2, 3, 4, 0].map((p) => ({
           value: p,
           label: PRIORITIES[p]!.label,
@@ -221,10 +222,10 @@ export function FilterBar({
         onChange={(v) => set("priority", v)}
       />
       <MultiFilter
-        label="Responsável"
+        label={t("Assignee")}
         options={[
-          { value: "me", label: "Eu" },
-          { value: "none", label: "Sem responsável", icon: <Avatar user={null} size={16} /> },
+          { value: "me", label: t("Me") },
+          { value: "none", label: t("No assignee"), icon: <Avatar user={null} size={16} /> },
           ...users.map((u) => ({ value: u.email, label: u.name, icon: <Avatar user={u} size={16} /> })),
         ]}
         selected={filters.assignee}
@@ -240,23 +241,23 @@ export function FilterBar({
         selected={filters.label}
         onChange={(v) => set("label", v)}
       />
-      <SingleFilter<Due> label="Prazo" options={DUE_OPTIONS} value={filters.due} onChange={(v) => set("due", v)} />
+      <SingleFilter<Due> label={t("Due date")} options={DUE_OPTIONS} value={filters.due} onChange={(v) => set("due", v)} />
       {cycles && cycles.length > 0 && (
-        <SingleFilter<string> label="Ciclo" options={cycles} value={filters.cycle} onChange={(v) => set("cycle", v)} />
+        <SingleFilter<string> label={t("Cycle")} options={cycles} value={filters.cycle} onChange={(v) => set("cycle", v)} />
       )}
       <label className="flex items-center gap-1.5 text-xs text-muted">
         <input type="checkbox" checked={!!filters.hideDone} onChange={(e) => set("hideDone", e.target.checked || undefined)} />
-        Ocultar concluídas
+        {t("Hide completed")}
       </label>
       {n > 0 && (
         <button className="text-xs text-muted underline-offset-2 hover:text-fg hover:underline" onClick={() => onChange((cur) => ({ sort: cur.sort }))}>
-          Limpar filtros
+          {t("Clear filters")}
         </button>
       )}
       <div className="ml-auto flex items-center gap-2">
-        {total !== undefined && <span className="text-xs text-muted">{total} issues</span>}
+        {total !== undefined && <span className="text-xs text-muted">{tn(total, "{n} issue", "{n} issues")}</span>}
         <label className="flex items-center gap-1 text-xs text-muted">
-          Ordenar
+          {t("Sort")}
           <select
             className="input h-8 w-auto py-0 sm:h-7 sm:text-xs"
             value={filters.sort ?? "manual"}

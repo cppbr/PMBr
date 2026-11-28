@@ -1,3 +1,4 @@
+import { N_, t } from "./i18n";
 // Estado de filtros da lista de issues. Mesmo formato da API (apps/api/src/filters.ts),
 // serializado na URL para que filtros sejam compartilháveis e sobrevivam ao recarregar.
 
@@ -17,20 +18,28 @@ export type Filters = {
   cycle?: string;
 };
 
+// rótulos são getters: traduzidos no idioma atual a cada leitura
+const opt = <T>(value: T, label: string) => ({
+  value,
+  get label() {
+    return t(label);
+  },
+});
+
 export const SORT_OPTIONS: { value: Sort; label: string }[] = [
-  { value: "manual", label: "Manual" },
-  { value: "priority", label: "Prioridade" },
-  { value: "updated", label: "Atualizadas recentemente" },
-  { value: "created", label: "Criadas recentemente" },
-  { value: "due", label: "Prazo" },
-  { value: "title", label: "Título" },
+  opt<Sort>("manual", N_("Manual")),
+  opt<Sort>("priority", N_("Priority")),
+  opt<Sort>("updated", N_("Recently updated")),
+  opt<Sort>("created", N_("Recently created")),
+  opt<Sort>("due", N_("Due date")),
+  opt<Sort>("title", N_("Title")),
 ];
 
 export const DUE_OPTIONS: { value: Due; label: string }[] = [
-  { value: "overdue", label: "Atrasadas" },
-  { value: "week", label: "Próximos 7 dias" },
-  { value: "any", label: "Com prazo" },
-  { value: "none", label: "Sem prazo" },
+  opt<Due>("overdue", N_("Overdue")),
+  opt<Due>("week", N_("Next 7 days")),
+  opt<Due>("any", N_("Has due date")),
+  opt<Due>("none", N_("No due date")),
 ];
 
 const LIST_KEYS = ["status", "assignee", "label"] as const;

@@ -8,6 +8,7 @@ import { useHotkeys } from "../hotkeys";
 import { describeChange, useRealtime, type RealtimeStatus } from "../realtime";
 import { CommandPalette } from "./CommandPalette";
 import { ShortcutsHelp } from "./ShortcutsHelp";
+import { t } from "../i18n";
 
 export type Command = {
   id: string;
@@ -91,8 +92,8 @@ export function PaletteProvider({ children }: { children: ReactNode }) {
   const notify = useCallback((text: string) => setToast({ text, id: Date.now() }), []);
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 2500);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setToast(null), 2500);
+    return () => clearTimeout(timer);
   }, [toast]);
 
   // Tempo real: mantém os dados em dia e avisa sobre mudanças feitas por outras pessoas/IAs
@@ -125,7 +126,7 @@ export function PaletteProvider({ children }: { children: ReactNode }) {
   const assignMe = (issue: Issue) => {
     if (!user) return;
     update.mutate({ identifier: issue.identifier, patch: { assigneeId: user.id } });
-    notify(`${issue.identifier} atribuída a você`);
+    notify(t("{id} assigned to you", { id: issue.identifier }));
   };
 
   // Atalhos globais (desligados enquanto há um modal/paleta aberto)
@@ -170,7 +171,7 @@ export function PaletteProvider({ children }: { children: ReactNode }) {
           projectKey={newIssue.project}
           defaultStatus={newIssue.status}
           onClose={() => setNewIssue(null)}
-          onCreated={(i) => notify(`${i.identifier} criada`)}
+          onCreated={(i) => notify(t("{id} created", { id: i.identifier }))}
         />
       )}
       {newProject && <NewProjectModal onClose={() => setNewProject(false)} />}

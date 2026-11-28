@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PRIORITIES, type LabelOption, type StatusOption, type User } from "../api";
-import { isTyping } from "../keys";
+import { useHotkeys } from "../hotkeys";
 import { activeCount, DUE_OPTIONS, SORT_OPTIONS, type Due, type Filters, type Sort } from "../filters";
 import { Avatar, PriorityIcon, StatusIcon } from "./icons";
 
@@ -140,16 +140,7 @@ function SearchBox({ value, onChange }: { value?: string; onChange: (q: string |
     return () => clearTimeout(t);
   }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => {
-      if (e.key === "/" && !e.ctrlKey && !e.metaKey && !isTyping(e.target)) {
-        e.preventDefault();
-        ref.current?.focus();
-      }
-    };
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, []);
+  useHotkeys([{ keys: "/", handler: () => ref.current?.focus() }]);
 
   return (
     <div className="relative w-full sm:w-auto">

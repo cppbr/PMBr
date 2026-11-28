@@ -99,7 +99,21 @@ Listas aceitam `a,b` ou parâmetros repetidos. Valores dentro do mesmo campo se 
 | `sort` | `manual` (padrão), `priority` (sem prioridade por último), `updated`, `created`, `due`, `title` |
 | `view` | id ou nome de visão salva; filtros explícitos sobrescrevem os da visão |
 
-Na web, os filtros ficam na URL, então o link compartilhado abre a mesma lista. Atalhos: `/` vai para a busca e `C` cria uma issue.
+Na web, os filtros ficam na URL, então o link compartilhado abre a mesma lista.
+
+## Teclado
+
+`Ctrl+K` (⌘K no Mac) abre a **paleta de comandos**: navegar, criar, buscar issues e agir sobre a issue em foco. `?` mostra todos os atalhos.
+
+| Atalho | Ação |
+|---|---|
+| `C` | nova issue |
+| `/` | buscar na lista |
+| `G` `I` / `G` `A` / `G` `S` | minhas issues / todas as issues / configurações |
+| `J` `K` (ou ↑ ↓), `Enter` | selecionar e abrir issue na lista ou no quadro |
+| `B` | alternar lista e quadro |
+| `S` `P` `A` `I` | status, prioridade, responsável, atribuir a mim (na issue aberta ou selecionada) |
+| `Esc` | limpar seleção / voltar da issue para a lista |
 
 ## Roadmap
 

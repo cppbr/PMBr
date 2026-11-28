@@ -2,12 +2,14 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { api, type StatusOption, type View } from "../api";
-import { isTyping } from "../keys";
+import { useNavigate } from "react-router";
 import { filterEntries, readFilters, sameFilters, activeCount, type Filters } from "../filters";
 import { useIssues, useLabelOptions, useProject, useStatusOptions, useUsers, useViews } from "../hooks";
+import { useHotkeys } from "../hotkeys";
+import { useContextIssue, usePalette, useRegisterCommands } from "../palette/PaletteProvider";
 import { FilterBar } from "./FilterBar";
-import { IssueBoard, IssueList } from "./IssueViews";
-import { Modal, NewIssueModal } from "./modals";
+import { inColumn, IssueBoard, IssueList } from "./IssueViews";
+import { Modal } from "./modals";
 
 type Layout = "list" | "board";
 
@@ -36,9 +38,11 @@ export function IssueExplorer({ projectKey, title }: { projectKey?: string; titl
   const { data: views = [] } = useViews(projectKey ?? "global");
   const { data: issues = [], isLoading } = useIssues({ project: projectKey, ...Object.fromEntries(filterEntries(filters)) });
 
+  const palette = usePalette();
+  const navigate = useNavigate();
   const [layout, setLayout] = useState<Layout>(readLayout);
-  const [newIssue, setNewIssue] = useState<{ status?: string } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const statuses: StatusOption[] = projectKey ? (project?.statuses ?? []) : globalStatuses;
   const labels = projectKey ? (project?.labels ?? []) : globalLabels;
@@ -46,6 +50,14 @@ export function IssueExplorer({ projectKey, title }: { projectKey?: string; titl
   const activeView = views.find((v) => v.id === viewId);
   const viewDirty = activeView ? !sameFilters(filters, activeView.filters) : false;
   const canSave = !activeView && (activeCount(filters) > 0 || !!filters.q || !!filters.sort);
+
+  // ordem visual (por grupo de status) — base para J/K
+  const ordered = useMemo(
+    () => shownStatuses.flatMap((s) => issues.filter((i) => inColumn(i, s))),
+    [shownStatuses, issues],
+  );
+  const selected = ordered.find((i) => i.identifier === selectedId) ?? null;
+  useContextIssue(selected);
 
   useEffect(() => {
     try {
@@ -55,17 +67,48 @@ export function IssueExplorer({ projectKey, title }: { projectKey?: string; titl
     }
   }, [layout]);
 
-  // atalho "c" cria issue
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "c" && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping(e.target)) {
-        e.preventDefault();
-        setNewIssue({});
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  const move = (delta: number) => {
+    if (!ordered.length) return;
+    const idx = ordered.findIndex((i) => i.identifier === selectedId);
+    const next = idx === -1 ? (delta > 0 ? 0 : ordered.length - 1) : Math.min(Math.max(idx + delta, 0), ordered.length - 1);
+    setSelectedId(ordered[next]!.identifier);
+  };
+  const toggleLayout = () => setLayout((l) => (l === "list" ? "board" : "list"));
+  // "" (não undefined) na página global: força o seletor de projeto em vez de herdar o da issue selecionada
+  const newIssue = (status?: string) => palette.openNewIssue({ project: projectKey ?? "", status });
+
+  useHotkeys([
+    { keys: ["j", "arrowdown"], handler: () => move(1) },
+    { keys: ["k", "arrowup"], handler: () => move(-1) },
+    { keys: ["enter", "o"], enabled: !!selected, handler: () => selected && navigate(`/issue/${selected.identifier}`) },
+    { keys: "escape", enabled: !!selected, handler: () => setSelectedId(null) },
+    { keys: "b", handler: toggleLayout },
+    { keys: "c", handler: () => newIssue() }, // sobrepõe o global: usa o projeto desta página
+  ]);
+
+  useRegisterCommands([
+    {
+      id: "toggle-layout",
+      section: "Esta página",
+      title: layout === "list" ? "Ver como quadro" : "Ver como lista",
+      keywords: "alternar layout board list kanban",
+      shortcut: "b",
+      run: toggleLayout,
+    },
+    {
+      id: "toggle-done",
+      section: "Esta página",
+      title: filters.hideDone ? "Mostrar concluídas" : "Ocultar concluídas",
+      keywords: "done completed filtro",
+      run: () => setFilters((f) => ({ ...f, hideDone: f.hideDone ? undefined : true })),
+    },
+    ...(activeCount(filters) || filters.q
+      ? [{ id: "clear-filters", section: "Esta página", title: "Limpar filtros", keywords: "reset", run: () => setFilters((f) => ({ sort: f.sort })) }]
+      : []),
+    ...(canSave || viewDirty
+      ? [{ id: "save-view", section: "Esta página", title: "Salvar visão…", keywords: "view filtro salvar", run: () => setSaving(true) }]
+      : []),
+  ]);
 
   /**
    * Aceita filtros ou um atualizador. O atualizador lê a URL *atual* (window.location), não o estado
@@ -119,7 +162,7 @@ export function IssueExplorer({ projectKey, title }: { projectKey?: string; titl
             </button>
           ))}
         </div>
-        <button className="btn btn-primary ml-auto" onClick={() => setNewIssue({})} title="Atalho: C">
+        <button className="btn btn-primary ml-auto" onClick={() => newIssue()} title="Atalho: C">
           + Nova<span className="hidden sm:inline"> issue</span>
         </button>
       </header>
@@ -191,20 +234,26 @@ export function IssueExplorer({ projectKey, title }: { projectKey?: string; titl
             </button>
           </div>
         ) : layout === "list" ? (
-          <IssueList issues={issues} statuses={shownStatuses} showProject={!projectKey} onAdd={(status) => setNewIssue({ status })} />
+          <IssueList
+            issues={issues}
+            statuses={shownStatuses}
+            showProject={!projectKey}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            onAdd={(status) => newIssue(status)}
+          />
         ) : (
           <IssueBoard
             issues={issues}
             statuses={shownStatuses}
             reorder={!filters.sort || filters.sort === "manual"}
-            onAdd={(status) => setNewIssue({ status })}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            onAdd={(status) => newIssue(status)}
           />
         )}
       </div>
 
-      {newIssue && (
-        <NewIssueModal projectKey={projectKey} defaultStatus={newIssue.status} onClose={() => setNewIssue(null)} />
-      )}
       {saving && (
         <SaveViewModal
           projectKey={projectKey}

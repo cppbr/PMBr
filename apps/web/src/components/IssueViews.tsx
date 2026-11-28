@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { Issue, StatusOption } from "../api";
 import { useUpdateIssue } from "../hooks";
@@ -6,7 +6,18 @@ import { Avatar, PriorityIcon, StatusIcon } from "./icons";
 
 const fmtDate = (d: string) => new Date(d).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", timeZone: "UTC" });
 const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
-const inColumn = (i: Issue, s: StatusOption) => sameName(i.status.name, s.name);
+export const inColumn = (i: Issue, s: StatusOption) => sameName(i.status.name, s.name);
+
+/** Rola o item selecionado (teclado) para dentro da área visível. */
+function useScrollSelected(selected: boolean) {
+  const ref = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    if (selected) ref.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [selected]);
+  return ref;
+}
+
+type Selection = { selectedId?: string | null; onSelect?: (identifier: string) => void };
 
 function isOverdue(i: Issue) {
   if (!i.dueDate || ["completed", "canceled"].includes(i.status.type)) return false;
@@ -44,11 +55,29 @@ function ProjectChip({ issue }: { issue: Issue }) {
   );
 }
 
-export function IssueRow({ issue, showProject }: { issue: Issue; showProject?: boolean }) {
+export function IssueRow({
+  issue,
+  showProject,
+  selected,
+  onSelect,
+}: {
+  issue: Issue;
+  showProject?: boolean;
+  selected?: boolean;
+  onSelect?: (identifier: string) => void;
+}) {
+  const ref = useScrollSelected(!!selected);
   return (
     <Link
+      ref={ref}
       to={`/issue/${issue.identifier}`}
-      className="flex items-center gap-2.5 border-b border-line/60 px-4 py-2.5 hover:bg-panel-2 md:gap-3 md:px-6 md:py-2"
+      data-selected={selected || undefined}
+      aria-current={selected || undefined}
+      // mousemove (não mouseenter): rolar a lista pelo teclado não deve "roubar" a seleção
+      onMouseMove={() => !selected && onSelect?.(issue.identifier)}
+      className={`flex items-center gap-2.5 border-b border-l-2 border-b-line/60 px-4 py-2.5 hover:bg-panel-2 md:gap-3 md:px-6 md:py-2 ${
+        selected ? "border-l-accent bg-panel-2" : "border-l-transparent"
+      }`}
     >
       <PriorityIcon priority={issue.priority} />
       <span className="w-14 shrink-0 font-mono text-xs text-muted md:w-16">{issue.identifier}</span>
@@ -74,12 +103,14 @@ export function IssueList({
   statuses,
   showProject,
   onAdd,
+  selectedId,
+  onSelect,
 }: {
   issues: Issue[];
   statuses: StatusOption[];
   showProject?: boolean;
   onAdd: (status: string) => void;
-}) {
+} & Selection) {
   return (
     <div>
       {statuses.map((s) => {
@@ -101,7 +132,13 @@ export function IssueList({
               </button>
             </header>
             {group.map((i) => (
-              <IssueRow key={i.id} issue={i} showProject={showProject} />
+              <IssueRow
+                key={i.id}
+                issue={i}
+                showProject={showProject}
+                selected={i.identifier === selectedId}
+                onSelect={onSelect}
+              />
             ))}
           </section>
         );
@@ -120,13 +157,22 @@ export function IssueBoard({
   statuses,
   reorder = true,
   onAdd,
+  selectedId,
+  onSelect,
 }: {
   issues: Issue[];
   statuses: StatusOption[];
   reorder?: boolean;
   onAdd: (status: string) => void;
-}) {
+} & Selection) {
   const update = useUpdateIssue();
+  const boardRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!selectedId) return;
+    boardRef.current
+      ?.querySelector(`[data-id="${CSS.escape(selectedId)}"]`)
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [selectedId]);
   const [dragId, setDragId] = useState<string | null>(null);
   const [over, setOver] = useState<{ status: string; index: number } | null>(null);
 
@@ -159,7 +205,7 @@ export function IssueBoard({
   }
 
   return (
-    <div className="flex h-full snap-x snap-mandatory gap-3 overflow-x-auto p-3 md:snap-none md:p-4">
+    <div ref={boardRef} className="flex h-full snap-x snap-mandatory gap-3 overflow-x-auto p-3 md:snap-none md:p-4">
       {statuses.map((s) => {
         const col = issues.filter((i) => inColumn(i, s));
         const isOver = over && sameName(over.status, s.name);
@@ -194,6 +240,9 @@ export function IssueBoard({
                 <Link
                   key={i.id}
                   to={`/issue/${i.identifier}`}
+                  data-id={i.identifier}
+                  aria-current={i.identifier === selectedId || undefined}
+                  onMouseMove={() => i.identifier !== selectedId && onSelect?.(i.identifier)}
                   draggable
                   onDragStart={(e) => {
                     setDragId(i.identifier);
@@ -218,7 +267,9 @@ export function IssueBoard({
                     const target = isOver ? over.index : idx;
                     drop(s.name, dragged !== -1 && dragged < target ? target - 1 : target);
                   }}
-                  className={`block rounded-md border border-line bg-panel-2 p-3 hover:border-muted/50 ${
+                  className={`block rounded-md border bg-panel-2 p-3 ${
+                    i.identifier === selectedId ? "border-accent/70 ring-1 ring-accent/40" : "border-line hover:border-muted/50"
+                  } ${
                     dragId === i.identifier ? "opacity-40" : ""
                   } ${isOver && reorder && over.index === idx && dragId ? "border-t-accent" : ""}`}
                 >

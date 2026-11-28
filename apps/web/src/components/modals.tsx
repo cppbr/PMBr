@@ -103,10 +103,12 @@ export function NewIssueModal({
   projectKey: fixedProject,
   defaultStatus,
   onClose,
+  onCreated,
 }: {
   projectKey?: string;
   defaultStatus?: string;
   onClose: () => void;
+  onCreated?: (issue: Issue) => void;
 }) {
   const qc = useQueryClient();
   const { data: projects } = useProjects();
@@ -133,10 +135,11 @@ export function NewIssueModal({
           assigneeId: assigneeId || null,
         },
       }),
-    onSuccess: () => {
+    onSuccess: ({ issue }) => {
       qc.invalidateQueries({ queryKey: ["issues"] });
       qc.invalidateQueries({ queryKey: ["projects"] });
       onClose();
+      onCreated?.(issue);
     },
   });
 

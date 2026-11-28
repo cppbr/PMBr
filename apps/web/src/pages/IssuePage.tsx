@@ -4,6 +4,8 @@ import { Link, useNavigate, useParams } from "react-router";
 import { api, PRIORITIES, type Activity } from "../api";
 import { Avatar, PriorityIcon, StatusIcon } from "../components/icons";
 import { useActivity, useComments, useIssue, useProject, useUpdateIssue, useUsers } from "../hooks";
+import { useHotkeys } from "../hotkeys";
+import { useContextIssue } from "../palette/PaletteProvider";
 
 const fmt = (d: string) =>
   new Date(d).toLocaleString("pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -54,6 +56,19 @@ export function IssuePage() {
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
   }, [title]);
+
+  // S / P / A / I agem sobre esta issue; Esc volta para a lista do projeto
+  useContextIssue(issue);
+  useHotkeys([
+    {
+      keys: "escape",
+      enabled: !!issue,
+      handler: () => {
+        if (document.querySelector('[role="dialog"]')) return; // Esc é do diálogo aberto
+        navigate(`/p/${issue!.project.key}`);
+      },
+    },
+  ]);
 
   useEffect(() => {
     if (issue) {

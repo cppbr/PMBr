@@ -3,8 +3,16 @@ import { NavLink, Outlet, useLocation, useSearchParams } from "react-router";
 import { useAuth } from "../auth";
 import { filterEntries } from "../filters";
 import { useProjects, useViews } from "../hooks";
+import { Kbd } from "../palette/CommandPalette";
+import { PaletteProvider, usePalette } from "../palette/PaletteProvider";
 import { Avatar } from "./icons";
-import { NewProjectModal } from "./modals";
+
+const SearchIcon = () => (
+  <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden className="shrink-0">
+    <circle cx="7" cy="7" r="4.75" fill="none" stroke="currentColor" strokeWidth="1.5" />
+    <path d="m10.5 10.5 3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+  </svg>
+);
 
 const navCls = ({ isActive }: { isActive: boolean }) =>
   `flex items-center gap-2 rounded-md px-2 py-2 text-sm md:py-1.5 ${
@@ -24,10 +32,18 @@ function Logo() {
  * Celular/tablet estreito: barra superior com botão de menu; a sidebar vira uma gaveta sobreposta.
  */
 export function Layout() {
+  return (
+    <PaletteProvider>
+      <Shell />
+    </PaletteProvider>
+  );
+}
+
+function Shell() {
   const { user, logout } = useAuth();
   const { data: projects } = useProjects();
   const { data: globalViews } = useViews("global");
-  const [newProject, setNewProject] = useState(false);
+  const palette = usePalette();
   const [drawer, setDrawer] = useState(false);
   const { pathname, search } = useLocation();
   const [sp] = useSearchParams();
@@ -79,7 +95,14 @@ export function Layout() {
           </svg>
         </button>
         <Logo />
-        <span className="truncate font-semibold">{mobileTitle}</span>
+        <span className="min-w-0 flex-1 truncate font-semibold">{mobileTitle}</span>
+        <button
+          className="-mr-1 flex h-9 w-9 items-center justify-center rounded-md text-muted hover:bg-panel-2 hover:text-fg"
+          aria-label="Buscar ou executar comando"
+          onClick={() => palette.openPalette()}
+        >
+          <SearchIcon />
+        </button>
       </header>
 
       {/* Fundo escurecido da gaveta */}
@@ -107,6 +130,19 @@ export function Layout() {
             ×
           </button>
         </div>
+        <button
+          className="mx-2 mb-3 flex items-center gap-2 rounded-md border border-line bg-panel-2/60 px-2.5 py-2 text-sm text-muted hover:text-fg md:py-1.5"
+          onClick={() => {
+            setDrawer(false);
+            palette.openPalette();
+          }}
+        >
+          <SearchIcon />
+          <span className="flex-1 text-left">Buscar ou comando…</span>
+          <span className="hidden md:inline">
+            <Kbd k="mod+k" />
+          </span>
+        </button>
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           <nav className="flex flex-col gap-0.5 px-2">
             <NavLink to="/" end className={navCls}>
@@ -142,7 +178,7 @@ export function Layout() {
               className="flex h-7 w-7 items-center justify-center rounded text-base leading-none hover:bg-panel-2 hover:text-fg"
               title="Novo projeto"
               aria-label="Novo projeto"
-              onClick={() => setNewProject(true)}
+              onClick={palette.openNewProject}
             >
               +
             </button>
@@ -170,7 +206,6 @@ export function Layout() {
       <main className="min-h-0 min-w-0 flex-1 overflow-y-auto">
         <Outlet />
       </main>
-      {newProject && <NewProjectModal onClose={() => setNewProject(false)} />}
     </div>
   );
 }

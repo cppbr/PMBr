@@ -25,17 +25,38 @@ function Stop-Ports {
     ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }
 }
 
+function Find-DockerDesktop {
+  $cli = (Get-Command docker -ErrorAction SilentlyContinue).Source # ...\resources\bin\docker.exe
+  $paths = @()
+  if ($cli) { $paths += Join-Path (Split-Path (Split-Path (Split-Path $cli))) "Docker Desktop.exe" }
+  $paths += "$env:ProgramFiles\Docker\Docker\Docker Desktop.exe"
+  $paths | Where-Object { Test-Path $_ } | Select-Object -First 1
+}
+
+# Sobe o Postgres e só retorna quando ele está saudável. Se o Docker Desktop não estiver aberto
+# (a inicialização automática dele pode estar desligada), abre ele. Sem banco, não sobe o npm:
+# a API responderia 500 no /api/health e o watchdog ficaria reiniciando tudo em loop.
+function Wait-Db {
+  $launched = $false
+  for ($n = 0; ; $n++) {
+    $o = cmd /c "docker compose up -d --wait db 2>&1"
+    if ($LASTEXITCODE -eq 0) { if ($n -gt 0) { Write-Log "banco no ar" }; return }
+    if ($n -eq 0) { $o | Out-File $log -Append -Encoding utf8 }
+    if (-not $launched -and -not (Get-Process "Docker Desktop" -ErrorAction SilentlyContinue)) {
+      $exe = Find-DockerDesktop
+      if ($exe) { Write-Log "Docker Desktop fechado; abrindo $exe"; Start-Process $exe } else { Write-Log "Docker Desktop não encontrado" }
+      $launched = $true
+    }
+    if ($n % 12 -eq 0) { Write-Log "aguardando o Docker/banco..." }
+    Start-Sleep 5
+  }
+}
+
 Set-Location $root
 Write-Log "iniciando em $root"
 
 while ($true) {
-  # Docker Desktop pode demorar a subir após o logon: espera até 3 min pelo banco
-  for ($i = 0; $i -lt 36; $i++) {
-    cmd /c "docker compose up -d db 2>&1" | Out-File $log -Append -Encoding utf8
-    if ($LASTEXITCODE -eq 0) { break }
-    Start-Sleep 5
-  }
-
+  Wait-Db
   # já está rodando (ex.: `npm run dev` aberto manualmente)? não duplica; só observa
   if (Get-NetTCPConnection -State Listen -LocalPort 4000, 5173 -ErrorAction SilentlyContinue) {
     Start-Sleep 30

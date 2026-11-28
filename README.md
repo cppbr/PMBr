@@ -79,6 +79,7 @@ Autenticação: `Authorization: Bearer <token>`.
 | GET/POST | `/api/views?project=KEY\|scope=global` — `{ name, project?: KEY\|null, filters }` |
 | GET/PATCH/DELETE | `/api/views/:id` |
 | GET | `/api/statuses`, `/api/labels` — opções distintas entre todos os projetos |
+| GET | `/api/events` — stream SSE de mudanças (tempo real) |
 
 Prioridade segue o Linear: `0` sem prioridade, `1` urgente, `2` alta, `3` média, `4` baixa.
 
@@ -100,6 +101,14 @@ Listas aceitam `a,b` ou parâmetros repetidos. Valores dentro do mesmo campo se 
 | `view` | id ou nome de visão salva; filtros explícitos sobrescrevem os da visão |
 
 Na web, os filtros ficam na URL, então o link compartilhado abre a mesma lista.
+
+## Tempo real
+
+Toda escrita na API vira um evento em `GET /api/events` (Server-Sent Events), não importa de onde venha: web, CLI ou IAs via MCP. A web se mantém atualizada sozinha e avisa quando outra pessoa ou IA muda algo ("GPT atualizou PMB-6"). O indicador no rodapé da barra lateral mostra o estado: **ao vivo**, conectando ou offline.
+
+Formato do evento: `{ resource: "issues"|"comments"|"projects"|"views"|"cycles", action: "created"|"updated"|"deleted", identifier?, project?, actor: { id, name }, at }`.
+
+O servidor envia um *ping* a cada 10s. Se o cliente ficar 25s sem receber nada, ele considera a conexão morta e reconecta, o que cobre proxies e hibernação.
 
 ## Teclado
 

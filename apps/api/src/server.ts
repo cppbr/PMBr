@@ -2,12 +2,17 @@ import cors from "@fastify/cors";
 import Fastify from "fastify";
 import { ZodError } from "zod";
 import { prisma } from "./db.js";
+import { eventRoutes, listenerCount, publishOnWrite } from "./events.js";
 import { authRoutes } from "./routes/auth.js";
 import { issueRoutes } from "./routes/issues.js";
 import { projectRoutes } from "./routes/projects.js";
 import { viewRoutes } from "./routes/views.js";
 
-const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? "info" } });
+const app = Fastify({
+  logger: { level: process.env.LOG_LEVEL ?? "info" },
+  // conexões SSE ficam abertas; sem isto app.close() esperaria por elas
+  forceCloseConnections: true,
+});
 
 await app.register(cors, {
   origin: (process.env.CORS_ORIGIN ?? "http://localhost:5173").split(","),
@@ -27,9 +32,13 @@ app.setErrorHandler((err, _req, reply) => {
 
 app.get("/api/health", async () => {
   await prisma.$queryRaw`SELECT 1`;
-  return { ok: true, name: "PMBr", version: "0.1.0" };
+  return { ok: true, name: "PMBr", version: "0.1.0", realtimeClients: listenerCount() };
 });
 
+// Antes das rotas: hooks da raiz valem para todos os plugins registrados depois
+app.addHook("onSend", publishOnWrite);
+
+await app.register(eventRoutes);
 await app.register(authRoutes);
 await app.register(projectRoutes);
 await app.register(issueRoutes);

@@ -5,6 +5,7 @@ import { useAuth } from "../auth";
 import { NewIssueModal, NewProjectModal } from "../components/modals";
 import { useUpdateIssue } from "../hooks";
 import { useHotkeys } from "../hotkeys";
+import { describeChange, useRealtime, type RealtimeStatus } from "../realtime";
 import { CommandPalette } from "./CommandPalette";
 import { ShortcutsHelp } from "./ShortcutsHelp";
 
@@ -37,6 +38,8 @@ type Ctx = {
   notify: (text: string) => void;
   setContextIssue: (issue: Issue | null) => void;
   registerCommands: (ref: { current: Command[] }) => () => void;
+  /** estado da conexão de tempo real (SSE) */
+  realtime: RealtimeStatus;
 };
 
 const PaletteCtx = createContext<Ctx>(null!);
@@ -92,6 +95,12 @@ export function PaletteProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(t);
   }, [toast]);
 
+  // Tempo real: mantém os dados em dia e avisa sobre mudanças feitas por outras pessoas/IAs
+  const realtime = useRealtime(user?.id, (e) => {
+    const text = describeChange(e);
+    if (text) notify(text);
+  });
+
   const setContextIssue = useCallback((i: Issue | null) => setContextIssueState(i), []);
   const registerCommands = useCallback((ref: { current: Command[] }) => {
     registry.current.add(ref);
@@ -108,8 +117,9 @@ export function PaletteProvider({ children }: { children: ReactNode }) {
       notify,
       setContextIssue,
       registerCommands,
+      realtime,
     }),
-    [currentProject, notify, setContextIssue, registerCommands],
+    [currentProject, notify, setContextIssue, registerCommands, realtime],
   );
 
   const assignMe = (issue: Issue) => {

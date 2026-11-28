@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { api, getToken, setToken, type User } from "./api";
+import { api, ApiError, getToken, setToken, type User } from "./api";
 
 type AuthCtx = {
   user: User | null;
@@ -20,10 +20,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!getToken()) return;
-    api<{ user: User }>("/api/auth/me")
-      .then((r) => setUser(r.user))
-      .catch(() => setToken(null))
-      .finally(() => setLoading(false));
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    // Só um 401 invalida a sessão. Falha de rede/5xx (API reiniciando, deploy) não pode deslogar:
+    // mantém "Carregando…" e tenta de novo.
+    const load = (attempt: number) =>
+      api<{ user: User }>("/api/auth/me")
+        .then((r) => {
+          if (cancelled) return;
+          setUser(r.user);
+          setLoading(false);
+        })
+        .catch((e) => {
+          if (cancelled) return;
+          if (e instanceof ApiError && e.status === 401) {
+            setToken(null);
+            setLoading(false);
+          } else {
+            timer = setTimeout(() => load(attempt + 1), Math.min(10_000, 1000 * 2 ** attempt));
+          }
+        });
+    void load(0);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {

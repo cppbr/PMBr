@@ -77,8 +77,57 @@ async function run(label, transport) {
   const del = await call(client, "delete_issue", { identifier: id });
   check(typeof del === "string", `delete_issue → ${del}`);
 
-  if (label === "stdio") await filterChecks(client);
+  if (label === "stdio") {
+    await filterChecks(client);
+    await realtimeCheck(client, me);
+  }
   await client.close();
+}
+
+/** PMB-6: escrita feita por uma IA via MCP precisa virar evento SSE em /api/events. */
+async function realtimeCheck(client, me) {
+  console.log("  — tempo real —");
+  const ctrl = new AbortController();
+  const res = await fetch(`${cfg.url}/api/events`, { headers: { Authorization: `Bearer ${cfg.token}` }, signal: ctrl.signal });
+  check(res.headers.get("content-type")?.startsWith("text/event-stream"), `GET /api/events → ${res.status} ${res.headers.get("content-type")}`);
+  const events = [];
+  const reading = (async () => {
+    const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buf = "";
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += value;
+        let i;
+        while ((i = buf.indexOf("\n\n")) >= 0) {
+          const chunk = buf.slice(0, i);
+          buf = buf.slice(i + 2);
+          if (/^event: /m.test(chunk)) continue;
+          const data = chunk.split("\n").filter((l) => l.startsWith("data:")).map((l) => l.slice(5).trim()).join("");
+          if (data) events.push(JSON.parse(data));
+        }
+      }
+    } catch {
+      /* abortado */
+    }
+  })();
+  await new Promise((r) => setTimeout(r, 200));
+
+  const created = await call(client, "create_issue", { project: "PMB", title: "[smoke] tempo real" });
+  await call(client, "update_issue", { identifier: created.identifier, status: "In Progress" });
+  await call(client, "add_comment", { identifier: created.identifier, body: "evento" });
+  await call(client, "delete_issue", { identifier: created.identifier });
+  await new Promise((r) => setTimeout(r, 400));
+  ctrl.abort();
+  await reading;
+
+  const mine = events.filter((e) => e.identifier === created.identifier).map((e) => `${e.resource}:${e.action}`);
+  check(
+    JSON.stringify(mine) === JSON.stringify(["issues:created", "issues:updated", "comments:created", "issues:deleted"]),
+    `eventos na ordem → ${mine.join(", ")}`,
+  );
+  check(events.every((e) => e.actor?.id === me.id && e.project === "PMB"), `autor e projeto nos eventos → ${me.name}, PMB`);
 }
 
 /** Filtros combinados, ordenação, prazo e visões salvas (PMB-2). Cria e remove seus próprios dados. */

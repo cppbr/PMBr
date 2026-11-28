@@ -197,6 +197,25 @@ function Shell() {
         <div className="flex items-center gap-2 border-t border-line px-4 py-3">
           <Avatar user={user} />
           <span className="flex-1 truncate text-sm">{user?.name}</span>
+          <span
+            className="flex items-center gap-1 text-[11px] text-muted"
+            title={
+              palette.realtime === "live"
+                ? "Atualizações em tempo real ativas"
+                : palette.realtime === "connecting"
+                  ? "Conectando ao tempo real…"
+                  : "Sem conexão de tempo real — tentando reconectar"
+            }
+            role="status"
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                palette.realtime === "live" ? "bg-emerald-400" : palette.realtime === "connecting" ? "bg-amber-400" : "bg-red-400"
+              }`}
+              aria-hidden
+            />
+            {palette.realtime === "live" ? "ao vivo" : palette.realtime === "connecting" ? "…" : "offline"}
+          </span>
           <button className="px-1 py-1 text-xs text-muted hover:text-fg" onClick={logout}>
             Sair
           </button>

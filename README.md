@@ -202,4 +202,4 @@ Conventions for contributors (and coding agents) are in [`AGENTS.md`](AGENTS.md)
 
 ## License
 
-No license has been chosen yet. Until one is added, all rights are reserved by the author.
+[MIT](LICENSE) © 2026 joaoelson

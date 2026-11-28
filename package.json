@@ -14,7 +14,11 @@
     "db:seed": "npm run seed -w @pmbr/api",
     "db:studio": "npm run studio -w @pmbr/api",
     "setup": "npm run db:up && npm run db:migrate && npm run db:seed",
-    "dev": "concurrently -n api,web -c blue,magenta \"npm run dev -w @pmbr/api\" \"npm run dev -w @pmbr/web\"",
+    "dev": "concurrently -n api,web,mcp -c blue,magenta,green \"npm run dev -w @pmbr/api\" \"npm run dev -w @pmbr/web\" \"npm run http -w @pmbr/mcp\"",
+    "mcp": "node packages/mcp/src/index.mjs",
+    "mcp:http": "node packages/mcp/src/index.mjs --http",
+    "mcp:test": "node packages/mcp/test/smoke.mjs",
+    "ai:add": "node scripts/add-ai.mjs",
     "build": "npm run build -w @pmbr/api && npm run build -w @pmbr/web",
     "typecheck": "npm run typecheck -w @pmbr/api && npm run typecheck -w @pmbr/web",
     "pmbr": "node packages/cli/bin/pmbr.mjs"

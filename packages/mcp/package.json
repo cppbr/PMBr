@@ -1,0 +1,19 @@
+{
+  "name": "@pmbr/mcp",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Servidor MCP do PMBr (stdio e Streamable HTTP)",
+  "bin": {
+    "pmbr-mcp": "src/index.mjs"
+  },
+  "scripts": {
+    "start": "node src/index.mjs",
+    "http": "node src/index.mjs --http",
+    "test": "node test/smoke.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "zod": "^4.1.12"
+  }
+}

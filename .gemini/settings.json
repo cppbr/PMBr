@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "pmbr": {
+      "command": "node",
+      "args": ["packages/mcp/src/index.mjs", "--profile", "gemini"]
+    }
+  }
+}

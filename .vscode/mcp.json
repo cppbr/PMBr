@@ -1,0 +1,9 @@
+{
+  "servers": {
+    "pmbr": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["${workspaceFolder}/packages/mcp/src/index.mjs", "--profile", "copilot"]
+    }
+  }
+}

@@ -10,6 +10,7 @@ Gerenciador de projetos web inspirado no Linear: vários projetos, issues com id
 | API | Node 24 · Fastify 5 · Prisma 6 · Zod — `apps/api` (porta **4000**) |
 | Web | React 19 · Vite · Tailwind 4 · TanStack Query — `apps/web` (porta **5173**) |
 | CLI | `pmbr`, sem dependências — `packages/cli` |
+| MCP | servidor para IAs (Claude, GPT/Codex, Gemini, Copilot…) — `packages/mcp` (stdio, ou HTTP na porta **4100**) |
 
 ## Primeira execução
 
@@ -47,6 +48,15 @@ npm run pmbr -- --help
 ```
 
 Tokens também podem ser gerados na interface, em **Configurações → Tokens de API**.
+
+## IAs via MCP
+
+```powershell
+npm run ai:add -- gemini "Gemini"     # cria usuário + token + perfil para uma IA
+npm run mcp:test                      # testa o servidor MCP (stdio e HTTP)
+```
+
+Claude Code (`.mcp.json`), Gemini CLI (`.gemini/settings.json`) e VS Code/Copilot (`.vscode/mcp.json`) já vêm configurados no projeto. Instruções para ChatGPT, Codex, Claude Desktop, Cursor e APIs estão em [packages/mcp/README.md](packages/mcp/README.md).
 
 ## API REST
 

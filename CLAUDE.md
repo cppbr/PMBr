@@ -6,4 +6,6 @@
 - Mudou `schema.prisma` → `npm run db:migrate -- --name <nome>`, depois `npm run typecheck`.
 - npm 11+ bloqueia install scripts: os permitidos estão em `allowScripts` no `package.json` raiz. Ao atualizar o Prisma/esbuild, aprove a nova versão com `npm install-scripts approve <pkg>`.
 - Tailwind 4: classes customizadas (`.input`, `.btn`…) ficam em `@layer components`, senão vencem os utilitários.
-- O Claude acessa o PMBr como o usuário `claude@pmbr.local`, com token em `~/.pmbr.json`. Use `npm run pmbr -- <cmd>` para ler e atualizar issues. O backlog do próprio projeto é o projeto `PMB`.
+- O Claude acessa o PMBr como o usuário `claude@pmbr.local`, com token em `~/.pmbr.json`. Prefira as ferramentas MCP `pmbr` (configuradas em `.mcp.json`); se não estiverem carregadas, use `npm run pmbr -- <cmd>`. O backlog do próprio projeto é o projeto `PMB`.
+- MCP (`packages/mcp`, JS puro, sem build): `server.mjs` define as ferramentas, `index.mjs` cuida dos transportes (stdio / `--http`). Outras IAs têm usuário próprio via `--profile <slug>` (perfis em `~/.pmbr.json`, criados com `npm run ai:add`). Mudou ferramenta → `npm run mcp:test`.
+- O transporte stdio do SDK não repassa variáveis de ambiente arbitrárias ao processo filho. Passe a configuração por args (`--profile`), não por env.

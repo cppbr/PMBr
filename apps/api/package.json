@@ -13,6 +13,7 @@
     "seed": "tsx --env-file=.env prisma/seed.ts",
     "studio": "prisma studio",
     "token": "tsx --env-file=.env prisma/create-token.ts",
+    "agent": "tsx --env-file=.env prisma/create-agent.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {

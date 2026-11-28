@@ -9,14 +9,26 @@ const CONFIG_PATH = join(homedir(), ".pmbr.json");
 const PRIORITY = { none: 0, urgent: 1, urgente: 1, high: 2, alta: 2, medium: 3, media: 3, "média": 3, low: 4, baixa: 4 };
 const PRIORITY_NAMES = ["—", "Urgente", "Alta", "Média", "Baixa"];
 
-function loadConfig() {
-  let file = {};
+function readFile() {
   try {
-    file = JSON.parse(readFileSync(CONFIG_PATH, "utf8"));
-  } catch {}
+    return JSON.parse(readFileSync(CONFIG_PATH, "utf8"));
+  } catch {
+    return {};
+  }
+}
+
+// --profile <nome> (ou PMBR_PROFILE) usa profiles.<nome> de ~/.pmbr.json — um token por IA/uso.
+const PROFILE = (() => {
+  const i = process.argv.indexOf("--profile");
+  return i > -1 ? process.argv[i + 1] : process.env.PMBR_PROFILE;
+})();
+
+function loadConfig() {
+  const file = readFile();
+  const p = PROFILE ? (file.profiles?.[PROFILE] ?? {}) : file;
   return {
-    url: process.env.PMBR_URL ?? file.url ?? "http://127.0.0.1:4000",
-    token: process.env.PMBR_TOKEN ?? file.token,
+    url: process.env.PMBR_URL ?? p.url ?? file.url ?? "http://127.0.0.1:4000",
+    token: process.env.PMBR_TOKEN ?? p.token,
   };
 }
 
@@ -74,8 +86,9 @@ function issueBody(v) {
 const HELP = `PMBr CLI
 
 Configuração:
-  pmbr login --token <token> [--url <url>]   salva em ~/.pmbr.json
+  pmbr login --token <token> [--url <url>] [--profile nome]   salva em ~/.pmbr.json
   pmbr whoami
+  --profile <nome> em qualquer comando usa o token daquele perfil (ex.: gemini, gpt)
 
 Projetos:
   pmbr projects
@@ -101,6 +114,7 @@ const { values: v, positionals: pos } = parseArgs({
   options: {
     token: { type: "string" },
     url: { type: "string" },
+    profile: { type: "string" },
     project: { type: "string", short: "p" },
     title: { type: "string", short: "t" },
     description: { type: "string", short: "d" },
@@ -133,8 +147,11 @@ switch (cmd) {
     cfg.url = conf.url;
     cfg.token = conf.token;
     const { user } = await api("GET", "/api/auth/me");
-    writeFileSync(CONFIG_PATH, JSON.stringify(conf, null, 2));
-    console.log(`ok: logado como ${user.name} <${user.email}> em ${conf.url}`);
+    const file = readFile();
+    if (PROFILE) file.profiles = { ...file.profiles, [PROFILE]: conf };
+    else Object.assign(file, conf);
+    writeFileSync(CONFIG_PATH, JSON.stringify(file, null, 2));
+    console.log(`ok: ${PROFILE ? `perfil "${PROFILE}" → ` : ""}${user.name} <${user.email}> em ${conf.url}`);
     break;
   }
   case "whoami": {

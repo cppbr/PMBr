@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { Issue, StatusOption } from "../api";
 import { useUpdateIssue } from "../hooks";
+import { usePalette } from "../palette/PaletteProvider";
 import { Avatar, PriorityIcon, StatusIcon } from "./icons";
 
 const fmtDate = (d: string) => new Date(d).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", timeZone: "UTC" });
@@ -18,6 +19,33 @@ function useScrollSelected(selected: boolean) {
 }
 
 type Selection = { selectedId?: string | null; onSelect?: (identifier: string) => void };
+
+/**
+ * Ícone de status clicável: abre o seletor de status da paleta para esta issue.
+ * É o jeito de mover cards em telas de toque (onde o drag-and-drop HTML5 não funciona),
+ * e também funciona com mouse. Fica dentro de um <Link>, então impede a navegação.
+ */
+function StatusButton({ issue }: { issue: Issue }) {
+  const palette = usePalette();
+  return (
+    <button
+      type="button"
+      className="-m-1.5 flex shrink-0 items-center justify-center rounded p-1.5 hover:bg-line/60"
+      aria-label={`Mudar status de ${issue.identifier} (atual: ${issue.status.name})`}
+      title="Mudar status"
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        palette.openPalette({ id: "status", issue });
+      }}
+      // não iniciar arraste do card ao tocar no botão
+      onPointerDown={(e) => e.stopPropagation()}
+      draggable={false}
+    >
+      <StatusIcon status={issue.status} />
+    </button>
+  );
+}
 
 function isOverdue(i: Issue) {
   if (!i.dueDate || ["completed", "canceled"].includes(i.status.type)) return false;
@@ -81,7 +109,7 @@ export function IssueRow({
     >
       <PriorityIcon priority={issue.priority} />
       <span className="w-14 shrink-0 font-mono text-xs text-muted md:w-16">{issue.identifier}</span>
-      <StatusIcon status={issue.status} />
+      <StatusButton issue={issue} />
       <span className="min-w-0 flex-1 truncate">{issue.title}</span>
       {/* metadados secundários: só em telas largas (no celular, o prazo atrasado ainda aparece) */}
       <span className="hidden shrink-0 items-center gap-3 lg:flex">
@@ -273,8 +301,9 @@ export function IssueBoard({
                     dragId === i.identifier ? "opacity-40" : ""
                   } ${isOver && reorder && over.index === idx && dragId ? "border-t-accent" : ""}`}
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs text-muted">{i.identifier}</span>
+                  <div className="flex items-center gap-2">
+                    <StatusButton issue={i} />
+                    <span className="flex-1 font-mono text-xs text-muted">{i.identifier}</span>
                     <Avatar user={i.assignee} size={18} />
                   </div>
                   <p className="mt-1.5 text-sm leading-snug">{i.title}</p>

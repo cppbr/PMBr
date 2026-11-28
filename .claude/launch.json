@@ -4,8 +4,15 @@
     {
       "name": "pmbr-dev",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
       "port": 5173
+    },
+    {
+      "name": "pmbr-attach",
+      "url": "http://localhost:5173"
     }
   ]
 }

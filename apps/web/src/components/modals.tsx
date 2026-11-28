@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { api, PRIORITIES, type Issue, type Project } from "../api";
 import { useProject, useProjects, useUsers } from "../hooks";
+import { MarkdownEditor } from "./MarkdownEditor";
 
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   useEffect(() => {
@@ -162,11 +163,12 @@ export function NewIssueModal({
         }}
       >
         <input className="input text-base" autoFocus placeholder="Título" value={title} onChange={(e) => setTitle(e.target.value)} />
-        <textarea
-          className="input min-h-28"
-          placeholder="Descrição (markdown)"
+        <MarkdownEditor
+          ariaLabel="Descrição"
+          className="min-h-28"
+          placeholder="Descrição (Markdown)"
           value={description}
-          onChange={(e) => setDescription(e.target.value)}
+          onChange={setDescription}
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && title) create.mutate();
           }}

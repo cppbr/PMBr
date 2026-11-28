@@ -48,4 +48,131 @@ body {
 select.input {
   @apply py-1.5;
 }
+
+/* Markdown renderizado (descrição e comentários) */
+.md {
+  @apply leading-relaxed break-words text-fg/90;
+}
+.md > :first-child {
+  @apply mt-0;
+}
+.md > :last-child {
+  @apply mb-0;
+}
+.md p,
+.md ul,
+.md ol,
+.md blockquote,
+.md pre,
+.md table {
+  @apply my-2.5;
+}
+.md h1,
+.md h2,
+.md h3,
+.md h4,
+.md h5,
+.md h6 {
+  @apply mt-5 mb-2 font-semibold text-fg;
+}
+.md h1 {
+  @apply text-xl;
+}
+.md h2 {
+  @apply text-lg;
+}
+.md h3 {
+  @apply text-base;
+}
+.md ul {
+  @apply list-disc pl-6;
+}
+.md ol {
+  @apply list-decimal pl-6;
+}
+.md li {
+  @apply my-0.5;
+}
+.md li > ul,
+.md li > ol {
+  @apply my-0.5;
+}
+.md ul.contains-task-list {
+  @apply list-none pl-1;
+}
+.md .task-list-item input {
+  @apply mr-1.5 align-middle accent-accent;
+}
+.md a {
+  @apply text-indigo-400 underline underline-offset-2 hover:text-indigo-300;
+}
+.md blockquote {
+  @apply border-l-2 border-line pl-3 text-muted;
+}
+.md code {
+  @apply rounded bg-panel-2 px-1 py-0.5 font-mono text-[0.9em];
+}
+.md pre {
+  @apply overflow-x-auto rounded-md border border-line bg-panel-2 p-3 text-[13px] leading-snug;
+}
+.md pre code {
+  @apply bg-transparent p-0;
+}
+.md table {
+  @apply block max-w-full overflow-x-auto border-collapse text-sm;
+}
+.md th,
+.md td {
+  @apply border border-line px-2.5 py-1 text-left;
+}
+.md th {
+  @apply bg-panel-2 font-medium;
+}
+.md hr {
+  @apply my-4 border-line;
+}
+.md img {
+  @apply max-w-full rounded;
+}
+}
+
+/* destaque de sintaxe (highlight.js) */
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-built_in,
+.hljs-type {
+  color: #c792ea;
+}
+.hljs-string,
+.hljs-attr,
+.hljs-regexp,
+.hljs-addition {
+  color: #a5d6a7;
+}
+.hljs-number,
+.hljs-literal,
+.hljs-symbol {
+  color: #f78c6c;
+}
+.hljs-comment,
+.hljs-quote {
+  color: #6b7280;
+  font-style: italic;
+}
+.hljs-title,
+.hljs-section,
+.hljs-name {
+  color: #82aaff;
+}
+.hljs-variable,
+.hljs-template-variable,
+.hljs-property,
+.hljs-attribute {
+  color: #ffcb6b;
+}
+.hljs-deletion {
+  color: #f87171;
+}
+.hljs-meta {
+  color: #89ddff;
 }

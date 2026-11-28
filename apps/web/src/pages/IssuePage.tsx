@@ -4,6 +4,8 @@ import { Link, useNavigate, useParams } from "react-router";
 import { api, PRIORITIES, type Activity } from "../api";
 import { Avatar, PriorityIcon, StatusIcon } from "../components/icons";
 import { CycleIcon, fmtRange } from "../components/cycles";
+import { Markdown } from "../components/Markdown";
+import { MarkdownEditor } from "../components/MarkdownEditor";
 import { useActivity, useComments, useCycles, useIssue, useProject, useUpdateIssue, useUsers } from "../hooks";
 import { useHotkeys } from "../hotkeys";
 import { useContextIssue } from "../palette/PaletteProvider";
@@ -45,6 +47,7 @@ export function IssuePage() {
   const [description, setDescription] = useState("");
   const [labelInput, setLabelInput] = useState("");
   const [comment, setComment] = useState("");
+  const [editingDesc, setEditingDesc] = useState(false);
   const titleRef = useRef<HTMLTextAreaElement>(null);
 
   // título quebra linha em telas estreitas: ajusta a altura ao conteúdo
@@ -138,13 +141,41 @@ export function IssuePage() {
               }
             }}
           />
-          <textarea
-            className="mt-3 min-h-32 w-full resize-y bg-transparent leading-relaxed text-fg/90 outline-none placeholder:text-muted sm:mt-4 sm:min-h-40"
-            placeholder="Adicione uma descrição (markdown)…"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            onBlur={() => description !== issue.description && patch({ description })}
-          />
+          <div className="mt-3 sm:mt-4">
+            {editingDesc ? (
+              <MarkdownEditor
+                ariaLabel="Descrição"
+                className="min-h-40"
+                autoFocus
+                placeholder="Adicione uma descrição (Markdown)…"
+                value={description}
+                onChange={setDescription}
+                onBlur={() => description !== issue.description && patch({ description })}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    e.stopPropagation();
+                    setEditingDesc(false);
+                  }
+                }}
+                toolbar={
+                  <button type="button" className="rounded px-2 py-0.5 hover:text-fg" onClick={() => setEditingDesc(false)}>
+                    Concluir
+                  </button>
+                }
+              />
+            ) : issue.description.trim() ? (
+              <div className="cursor-text" onDoubleClick={() => setEditingDesc(true)}>
+                <Markdown>{issue.description}</Markdown>
+                <button className="btn btn-ghost mt-2 -ml-3 px-3 text-xs" onClick={() => setEditingDesc(true)}>
+                  Editar descrição
+                </button>
+              </div>
+            ) : (
+              <button className="w-full py-2 text-left text-muted hover:text-fg" onClick={() => setEditingDesc(true)}>
+                Adicione uma descrição (Markdown)…
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -300,7 +331,7 @@ export function IssuePage() {
                     <span className="font-medium text-fg">{t.c.author.name}</span>
                     {fmt(t.c.createdAt)}
                   </div>
-                  <p className="whitespace-pre-wrap break-words text-sm">{t.c.body}</p>
+                  <Markdown className="text-sm">{t.c.body}</Markdown>
                 </li>
               ) : (
                 <li key={t.a.id} className="flex items-start gap-2 px-1 text-xs text-muted">
@@ -320,11 +351,12 @@ export function IssuePage() {
               if (comment.trim()) addComment.mutate();
             }}
           >
-            <textarea
-              className="input min-h-20"
+            <MarkdownEditor
+              ariaLabel="Comentário"
+              className="min-h-20"
               placeholder="Escreva um comentário… (Ctrl+Enter envia)"
               value={comment}
-              onChange={(e) => setComment(e.target.value)}
+              onChange={setComment}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && comment.trim()) addComment.mutate();
               }}

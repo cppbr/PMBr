@@ -17,3 +17,4 @@
 - O Claude acessa o PMBr como o usuário `claude@pmbr.local`, com token em `~/.pmbr.json`. Prefira as ferramentas MCP `pmbr` (configuradas em `.mcp.json`); se não estiverem carregadas, use `npm run pmbr -- <cmd>`. O backlog do próprio projeto é o projeto `PMB`.
 - MCP (`packages/mcp`, JS puro, sem build): `server.mjs` define as ferramentas, `index.mjs` cuida dos transportes (stdio / `--http`). Outras IAs têm usuário próprio via `--profile <slug>` (perfis em `~/.pmbr.json`, criados com `npm run ai:add`). Mudou ferramenta → `npm run mcp:test`.
 - O transporte stdio do SDK não repassa variáveis de ambiente arbitrárias ao processo filho. Passe a configuração por args (`--profile`), não por env.
+- Guia para outras IAs (Codex, Gemini, Copilot…): `AGENTS.md` (em inglês; `GEMINI.md` importa ele). Mudou uma convenção aqui → atualize lá também.

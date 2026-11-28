@@ -2,11 +2,8 @@
 
 **A Linear-style project manager built to be shared by people and AI agents.**
 
-> [!CAUTION]
-> **Local use only — not ready for production or for a remote/public server.**
-> PMBr has only been developed and tested on a local machine (`localhost`). It has **not** been hardened, audited or tested for deployment on the web, a VPS, the cloud or any server reachable from a network. Do not expose it to the internet. See [Security status](#security-status) for what is missing.
->
-> **Somente para uso local — não está pronto para produção nem para servidor remoto/web.** Foi desenvolvido e testado apenas em máquina local. Não publique o PMBr na internet.
+> [!NOTE]
+> **Built for local use.** PMBr runs great on your own machine and has been developed and tested on `localhost`. It is not ready yet for a public or remote server (web, VPS, cloud): please don't expose it to the internet. See [Security status](#security-status) for what's still missing.
 
 PMBr gives your team — humans and AIs like Claude, GPT/Codex, Gemini and Copilot — one place to track work: projects, issues, cycles, saved views and a real-time activity stream. Every AI gets its own user and talks to PMBr through **MCP**, the CLI or the REST API, so the history shows exactly who did what ("Gemini moved ATL-3 to Done").
 

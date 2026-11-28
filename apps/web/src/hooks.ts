@@ -1,5 +1,37 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type Activity, type Comment, type Issue, type Project, type User } from "./api";
+import {
+  api,
+  type Activity,
+  type Comment,
+  type Issue,
+  type LabelOption,
+  type Project,
+  type StatusOption,
+  type User,
+  type View,
+} from "./api";
+
+/** Visões salvas: de um projeto, ou "global" (todos os projetos). */
+export const useViews = (scope: string) =>
+  useQuery({
+    queryKey: ["views", scope],
+    queryFn: () =>
+      api<{ views: View[] }>(scope === "global" ? "/api/views?scope=global" : `/api/views?project=${scope}`).then(
+        (r) => r.views,
+      ),
+  });
+
+export const useStatusOptions = () =>
+  useQuery({
+    queryKey: ["statusOptions"],
+    queryFn: () => api<{ statuses: StatusOption[] }>("/api/statuses").then((r) => r.statuses),
+  });
+
+export const useLabelOptions = () =>
+  useQuery({
+    queryKey: ["labelOptions"],
+    queryFn: () => api<{ labels: LabelOption[] }>("/api/labels").then((r) => r.labels),
+  });
 
 export const useProjects = () =>
   useQuery({ queryKey: ["projects"], queryFn: () => api<{ projects: Project[] }>("/api/projects").then((r) => r.projects) });
@@ -8,6 +40,7 @@ export const useProject = (key: string) =>
   useQuery({
     queryKey: ["project", key],
     queryFn: () => api<{ project: Project }>(`/api/projects/${key}`).then((r) => r.project),
+    enabled: !!key,
   });
 
 export const useUsers = () =>
@@ -43,6 +76,7 @@ export type IssuePatch = Partial<{
   title: string;
   description: string;
   statusId: string;
+  status: string; // nome do status (funciona entre projetos)
   priority: number;
   assigneeId: string | null;
   labels: string[];
@@ -58,8 +92,13 @@ export function useUpdateIssue() {
     onMutate: async ({ identifier, patch }) => {
       // atualização otimista nas listas (ex.: arrastar no quadro)
       await qc.cancelQueries({ queryKey: ["issues"] });
+      const { status, ...rest } = patch;
       qc.setQueriesData<Issue[]>({ queryKey: ["issues"] }, (old) =>
-        old?.map((i) => (i.identifier === identifier ? { ...i, ...(patch as Partial<Issue>) } : i)),
+        old?.map((i) =>
+          i.identifier === identifier
+            ? { ...i, ...(rest as Partial<Issue>), ...(status ? { status: { ...i.status, name: status } } : {}) }
+            : i,
+        ),
       );
     },
     onSettled: (_d, _e, { identifier }) => {

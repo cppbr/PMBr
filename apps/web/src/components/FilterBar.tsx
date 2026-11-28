@@ -1,0 +1,278 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { PRIORITIES, type LabelOption, type StatusOption, type User } from "../api";
+import { isTyping } from "../keys";
+import { activeCount, DUE_OPTIONS, SORT_OPTIONS, type Due, type Filters, type Sort } from "../filters";
+import { Avatar, PriorityIcon, StatusIcon } from "./icons";
+
+type Option<T> = { value: T; label: string; icon?: ReactNode };
+
+function useClickOutside(ref: React.RefObject<HTMLElement | null>, onOutside: () => void, active: boolean) {
+  useEffect(() => {
+    if (!active) return;
+    const h = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && onOutside();
+    const k = (e: KeyboardEvent) => e.key === "Escape" && onOutside();
+    document.addEventListener("mousedown", h);
+    document.addEventListener("keydown", k);
+    return () => {
+      document.removeEventListener("mousedown", h);
+      document.removeEventListener("keydown", k);
+    };
+  }, [ref, onOutside, active]);
+}
+
+/** Botão de filtro com menu de múltipla escolha (OU dentro do campo). */
+function MultiFilter<T extends string | number>({
+  label,
+  options,
+  selected,
+  onChange,
+}: {
+  label: string;
+  options: Option<T>[];
+  selected?: T[];
+  onChange: (update: (prev: T[] | undefined) => T[] | undefined) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const ref = useRef<HTMLDivElement>(null);
+  useClickOutside(ref, () => setOpen(false), open);
+  const sel = selected ?? [];
+  const shown = options.filter((o) => o.label.toLowerCase().includes(search.toLowerCase()));
+  const summary =
+    sel.length === 0 ? "" : sel.length === 1 ? options.find((o) => o.value === sel[0])?.label ?? String(sel[0]) : `${sel.length}`;
+
+  const toggle = (v: T) =>
+    onChange((prev = []) => {
+      const next = prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v];
+      return next.length ? next : undefined;
+    });
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        className={`chip h-7 gap-1 ${sel.length ? "border-accent/60 bg-accent/10 text-fg" : "hover:text-fg"}`}
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+      >
+        {label}
+        {summary && <span className="max-w-32 truncate font-medium">: {summary}</span>}
+        {sel.length > 0 && (
+          <span
+            role="button"
+            aria-label={`Limpar ${label}`}
+            className="ml-0.5 text-muted hover:text-fg"
+            onClick={(e) => {
+              e.stopPropagation();
+              onChange(() => undefined);
+            }}
+          >
+            ×
+          </span>
+        )}
+      </button>
+      {open && (
+        <div className="absolute left-0 top-8 z-40 w-60 rounded-lg border border-line bg-panel p-1 shadow-2xl">
+          {options.length > 7 && (
+            <input
+              autoFocus
+              className="input mb-1 py-1 text-xs"
+              placeholder="Filtrar…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          )}
+          <ul className="max-h-72 overflow-y-auto">
+            {shown.map((o) => (
+              <li key={String(o.value)}>
+                <label className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-panel-2">
+                  <input type="checkbox" checked={sel.includes(o.value)} onChange={() => toggle(o.value)} />
+                  {o.icon}
+                  <span className="truncate">{o.label}</span>
+                </label>
+              </li>
+            ))}
+            {shown.length === 0 && <li className="px-2 py-1.5 text-xs text-muted">Nada encontrado</li>}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SingleFilter<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: Option<T>[];
+  value?: T;
+  onChange: (update: (prev: T | undefined) => T | undefined) => void;
+}) {
+  // escolha única: marcar uma opção substitui a anterior; desmarcar limpa
+  return (
+    <MultiFilter<T>
+      label={label}
+      options={options}
+      selected={value ? [value] : undefined}
+      onChange={(u) => onChange((prev) => u(prev ? [prev] : undefined)?.filter((x) => x !== prev)[0])}
+    />
+  );
+}
+
+/** Campo de busca com debounce e atalho "/". */
+function SearchBox({ value, onChange }: { value?: string; onChange: (q: string | undefined) => void }) {
+  const [text, setText] = useState(value ?? "");
+  const ref = useRef<HTMLInputElement>(null);
+  const first = useRef(true);
+
+  useEffect(() => setText(value ?? ""), [value]);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    const t = setTimeout(() => {
+      if ((text.trim() || undefined) !== (value || undefined)) onChange(text.trim() || undefined);
+    }, 250);
+    return () => clearTimeout(t);
+  }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.key === "/" && !e.ctrlKey && !e.metaKey && !isTyping(e.target)) {
+        e.preventDefault();
+        ref.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, []);
+
+  return (
+    <div className="relative">
+      <input
+        ref={ref}
+        className="input h-7 w-56 py-0 pr-6 text-xs"
+        placeholder="Buscar título, descrição, comentário…  /"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            setText("");
+            onChange(undefined);
+            (e.target as HTMLInputElement).blur();
+          }
+        }}
+      />
+      {text && (
+        <button
+          className="absolute right-2 top-1/2 -translate-y-1/2 text-muted hover:text-fg"
+          aria-label="Limpar busca"
+          onClick={() => {
+            setText("");
+            onChange(undefined);
+          }}
+        >
+          ×
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function FilterBar({
+  filters,
+  onChange,
+  statuses,
+  labels,
+  users,
+  total,
+  right,
+}: {
+  filters: Filters;
+  /** Sempre recebe um atualizador (ver setFilters em IssueExplorer). */
+  onChange: (update: (cur: Filters) => Filters) => void;
+  statuses: StatusOption[];
+  labels: LabelOption[];
+  users: User[];
+  total?: number;
+  right?: ReactNode;
+}) {
+  type Upd<K extends keyof Filters> = Filters[K] | ((prev: Filters[K]) => Filters[K]);
+  const set = <K extends keyof Filters>(k: K, u: Upd<K>) =>
+    onChange((cur) => ({ ...cur, [k]: typeof u === "function" ? (u as (p: Filters[K]) => Filters[K])(cur[k]) : u }));
+  const n = activeCount(filters) + (filters.q ? 1 : 0);
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-b border-line px-6 py-2">
+      <SearchBox value={filters.q} onChange={(q) => set("q", q)} />
+      <MultiFilter
+        label="Status"
+        options={statuses.map((s) => ({ value: s.name, label: s.name, icon: <StatusIcon status={s} /> }))}
+        selected={filters.status}
+        onChange={(v) => set("status", v)}
+      />
+      <MultiFilter
+        label="Prioridade"
+        options={[1, 2, 3, 4, 0].map((p) => ({
+          value: p,
+          label: PRIORITIES[p]!.label,
+          icon: <PriorityIcon priority={p} />,
+        }))}
+        selected={filters.priority}
+        onChange={(v) => set("priority", v)}
+      />
+      <MultiFilter
+        label="Responsável"
+        options={[
+          { value: "me", label: "Eu" },
+          { value: "none", label: "Sem responsável", icon: <Avatar user={null} size={16} /> },
+          ...users.map((u) => ({ value: u.email, label: u.name, icon: <Avatar user={u} size={16} /> })),
+        ]}
+        selected={filters.assignee}
+        onChange={(v) => set("assignee", v)}
+      />
+      <MultiFilter
+        label="Label"
+        options={labels.map((l) => ({
+          value: l.name,
+          label: l.name,
+          icon: <span className="h-2 w-2 rounded-full" style={{ background: l.color }} />,
+        }))}
+        selected={filters.label}
+        onChange={(v) => set("label", v)}
+      />
+      <SingleFilter<Due> label="Prazo" options={DUE_OPTIONS} value={filters.due} onChange={(v) => set("due", v)} />
+      <label className="flex items-center gap-1.5 text-xs text-muted">
+        <input type="checkbox" checked={!!filters.hideDone} onChange={(e) => set("hideDone", e.target.checked || undefined)} />
+        Ocultar concluídas
+      </label>
+      {n > 0 && (
+        <button className="text-xs text-muted underline-offset-2 hover:text-fg hover:underline" onClick={() => onChange((cur) => ({ sort: cur.sort }))}>
+          Limpar filtros
+        </button>
+      )}
+      <div className="ml-auto flex items-center gap-2">
+        {total !== undefined && <span className="text-xs text-muted">{total} issues</span>}
+        <label className="flex items-center gap-1 text-xs text-muted">
+          Ordenar
+          <select
+            className="input h-7 w-auto py-0 text-xs"
+            value={filters.sort ?? "manual"}
+            onChange={(e) => set("sort", e.target.value === "manual" ? undefined : (e.target.value as Sort))}
+          >
+            {SORT_OPTIONS.map((s) => (
+              <option key={s.value} value={s.value}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        {right}
+      </div>
+    </div>
+  );
+}

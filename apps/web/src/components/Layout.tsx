@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { NavLink, Outlet } from "react-router";
+import { NavLink, Outlet, useLocation, useSearchParams } from "react-router";
 import { useAuth } from "../auth";
-import { useProjects } from "../hooks";
+import { filterEntries } from "../filters";
+import { useProjects, useViews } from "../hooks";
 import { Avatar } from "./icons";
 import { NewProjectModal } from "./modals";
 
@@ -13,7 +14,12 @@ const navCls = ({ isActive }: { isActive: boolean }) =>
 export function Layout() {
   const { user, logout } = useAuth();
   const { data: projects } = useProjects();
+  const { data: globalViews } = useViews("global");
   const [newProject, setNewProject] = useState(false);
+  const { pathname } = useLocation();
+  const [sp] = useSearchParams();
+  const isAllIssues = pathname === "/issues";
+  const viewId = sp.get("view");
 
   return (
     <div className="flex h-full">
@@ -28,10 +34,30 @@ export function Layout() {
           <NavLink to="/" end className={navCls}>
             Minhas issues
           </NavLink>
+          <NavLink to="/issues" end className={() => navCls({ isActive: isAllIssues && !viewId })}>
+            Todas as issues
+          </NavLink>
           <NavLink to="/settings" className={navCls}>
             Configurações
           </NavLink>
         </nav>
+        {globalViews && globalViews.length > 0 && (
+          <>
+            <div className="mt-5 px-4 text-xs font-medium uppercase tracking-wide text-muted">Visões</div>
+            <nav className="mt-1 flex flex-col gap-0.5 px-2">
+              {globalViews.map((v) => (
+                <NavLink
+                  key={v.id}
+                  to={`/issues?${new URLSearchParams([...filterEntries(v.filters), ["view", v.id]])}`}
+                  className={() => navCls({ isActive: isAllIssues && viewId === v.id })}
+                >
+                  <span className="text-muted">◇</span>
+                  <span className="truncate">{v.name}</span>
+                </NavLink>
+              ))}
+            </nav>
+          </>
+        )}
         <div className="mt-5 flex items-center justify-between px-4 text-xs font-medium uppercase tracking-wide text-muted">
           Projetos
           <button className="rounded px-1 text-base leading-none hover:text-fg" title="Novo projeto" onClick={() => setNewProject(true)}>

@@ -71,13 +71,35 @@ Autenticação: `Authorization: Bearer <token>`.
 | GET/POST | `/api/projects` |
 | GET/PATCH/DELETE | `/api/projects/:key` |
 | POST/DELETE | `/api/projects/:key/labels`, `/api/projects/:key/labels/:id` |
-| GET | `/api/issues?project=&status=&statusType=&assignee=me\|none\|email&label=&priority=&q=` |
+| GET | `/api/issues` — filtros abaixo |
 | POST | `/api/issues` — `{ project, title, description?, status?\|statusId?, priority?, assignee?\|assigneeId?, labels?: string[], dueDate? }` |
 | GET/PATCH/DELETE | `/api/issues/:identifier` (ex.: `PMB-12`) |
 | GET/POST | `/api/issues/:identifier/comments` |
 | GET | `/api/issues/:identifier/activity` |
+| GET/POST | `/api/views?project=KEY\|scope=global` — `{ name, project?: KEY\|null, filters }` |
+| GET/PATCH/DELETE | `/api/views/:id` |
+| GET | `/api/statuses`, `/api/labels` — opções distintas entre todos os projetos |
 
 Prioridade segue o Linear: `0` sem prioridade, `1` urgente, `2` alta, `3` média, `4` baixa.
+
+### Filtros de `GET /api/issues`
+
+Listas aceitam `a,b` ou parâmetros repetidos. Valores dentro do mesmo campo se combinam com **OU**; campos diferentes se combinam com **E**.
+
+| Parâmetro | Valores |
+|---|---|
+| `project` | chave |
+| `q` | busca em título, descrição e comentários; aceita `PMB-12` ou só `12` |
+| `status` / `statusType` | nomes / `backlog,unstarted,started,completed,canceled` |
+| `priority` | `0`–`4` |
+| `assignee` | `me`, `none`, e-mails |
+| `label` | nomes (basta ter uma) |
+| `due` | `overdue` (atrasadas e não concluídas), `week` (próximos 7 dias), `none`, `any` |
+| `hideDone` | `true` oculta concluídas/canceladas |
+| `sort` | `manual` (padrão), `priority` (sem prioridade por último), `updated`, `created`, `due`, `title` |
+| `view` | id ou nome de visão salva; filtros explícitos sobrescrevem os da visão |
+
+Na web, os filtros ficam na URL, então o link compartilhado abre a mesma lista. Atalhos: `/` vai para a busca e `C` cria uma issue.
 
 ## Roadmap
 

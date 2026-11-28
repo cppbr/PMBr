@@ -5,6 +5,9 @@
 - Dev: `npm run dev` (ou a config `pmbr-dev` de `.claude/launch.json`). API em 4000, web em 5173 (proxy `/api`).
 - Mudou `schema.prisma` → `npm run db:migrate -- --name <nome>`, depois `npm run typecheck`.
 - npm 11+ bloqueia install scripts: os permitidos estão em `allowScripts` no `package.json` raiz. Ao atualizar o Prisma/esbuild, aprove a nova versão com `npm install-scripts approve <pkg>`.
+- Filtros de issues têm um formato canônico (`apps/api/src/filters.ts` ↔ `apps/web/src/filters.ts`) usado na URL, nas visões salvas, na CLI e no MCP. Mudou um campo → atualize os dois lados + `filterQuery` da CLI e do MCP.
+- Web: o React Router 7 renderiza navegações em transição. Atualizações de estado guardado na URL devem partir de `window.location` (ver `setFilters` em `IssueExplorer`), senão cliques rápidos se sobrescrevem.
+- Atalhos de uma tecla usam `isTyping()` (`apps/web/src/keys.ts`). Checkbox focado não conta como "digitando".
 - Tailwind 4: classes customizadas (`.input`, `.btn`…) ficam em `@layer components`, senão vencem os utilitários.
 - O Claude acessa o PMBr como o usuário `claude@pmbr.local`, com token em `~/.pmbr.json`. Prefira as ferramentas MCP `pmbr` (configuradas em `.mcp.json`); se não estiverem carregadas, use `npm run pmbr -- <cmd>`. O backlog do próprio projeto é o projeto `PMB`.
 - MCP (`packages/mcp`, JS puro, sem build): `server.mjs` define as ferramentas, `index.mjs` cuida dos transportes (stdio / `--http`). Outras IAs têm usuário próprio via `--profile <slug>` (perfis em `~/.pmbr.json`, criados com `npm run ai:add`). Mudou ferramenta → `npm run mcp:test`.

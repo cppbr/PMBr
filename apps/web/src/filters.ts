@@ -1,0 +1,83 @@
+// Estado de filtros da lista de issues. Mesmo formato da API (apps/api/src/filters.ts),
+// serializado na URL para que filtros sejam compartilháveis e sobrevivam ao recarregar.
+
+export type Sort = "manual" | "priority" | "updated" | "created" | "due" | "title";
+export type Due = "overdue" | "week" | "none" | "any";
+
+export type Filters = {
+  q?: string;
+  status?: string[];
+  priority?: number[];
+  assignee?: string[];
+  label?: string[];
+  due?: Due;
+  hideDone?: boolean;
+  sort?: Sort;
+};
+
+export const SORT_OPTIONS: { value: Sort; label: string }[] = [
+  { value: "manual", label: "Manual" },
+  { value: "priority", label: "Prioridade" },
+  { value: "updated", label: "Atualizadas recentemente" },
+  { value: "created", label: "Criadas recentemente" },
+  { value: "due", label: "Prazo" },
+  { value: "title", label: "Título" },
+];
+
+export const DUE_OPTIONS: { value: Due; label: string }[] = [
+  { value: "overdue", label: "Atrasadas" },
+  { value: "week", label: "Próximos 7 dias" },
+  { value: "any", label: "Com prazo" },
+  { value: "none", label: "Sem prazo" },
+];
+
+const LIST_KEYS = ["status", "assignee", "label"] as const;
+
+const split = (v: string | null) => (v ? v.split(",").map((s) => s.trim()).filter(Boolean) : undefined);
+
+export function readFilters(sp: URLSearchParams): Filters {
+  const f: Filters = {};
+  if (sp.get("q")) f.q = sp.get("q")!;
+  for (const k of LIST_KEYS) {
+    const v = split(sp.get(k));
+    if (v?.length) f[k] = v;
+  }
+  const pr = split(sp.get("priority"))?.map(Number).filter((n) => n >= 0 && n <= 4);
+  if (pr?.length) f.priority = pr;
+  const due = sp.get("due");
+  if (DUE_OPTIONS.some((d) => d.value === due)) f.due = due as Due;
+  const sort = sp.get("sort");
+  if (SORT_OPTIONS.some((s) => s.value === sort) && sort !== "manual") f.sort = sort as Sort;
+  if (sp.get("hideDone") === "true") f.hideDone = true;
+  return f;
+}
+
+/** Filtros → pares chave/valor (omite vazios). Serve para a URL e para a API. */
+export function filterEntries(f: Filters): [string, string][] {
+  const out: [string, string][] = [];
+  if (f.q?.trim()) out.push(["q", f.q.trim()]);
+  for (const k of LIST_KEYS) if (f[k]?.length) out.push([k, f[k]!.join(",")]);
+  if (f.priority?.length) out.push(["priority", f.priority.join(",")]);
+  if (f.due) out.push(["due", f.due]);
+  if (f.hideDone) out.push(["hideDone", "true"]);
+  if (f.sort && f.sort !== "manual") out.push(["sort", f.sort]);
+  return out;
+}
+
+const normalize = (f: Filters) =>
+  JSON.stringify(
+    Object.fromEntries(
+      filterEntries(f).map(([k, v]) => [k, k === "q" ? v : v.split(",").sort().join(",")]).sort(([a], [b]) => a.localeCompare(b)),
+    ),
+  );
+
+export const sameFilters = (a: Filters, b: Filters) => normalize(a) === normalize(b);
+
+/** Quantos filtros (não contando busca/ordenação) estão ativos. */
+export const activeCount = (f: Filters) =>
+  (f.status?.length ? 1 : 0) +
+  (f.priority?.length ? 1 : 0) +
+  (f.assignee?.length ? 1 : 0) +
+  (f.label?.length ? 1 : 0) +
+  (f.due ? 1 : 0) +
+  (f.hideDone ? 1 : 0);

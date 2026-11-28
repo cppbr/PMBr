@@ -32,6 +32,16 @@ export type Issue = {
   labels: Label[];
   commentCount: number;
 };
+export type StatusOption = Pick<Status, "name" | "type" | "color">;
+export type LabelOption = Pick<Label, "name" | "color">;
+export type View = {
+  id: string;
+  name: string;
+  projectId: string | null;
+  project: { key: string; name: string } | null;
+  filters: import("./filters").Filters & { project?: string };
+  creator: User;
+};
 export type Comment = { id: string; body: string; createdAt: string; author: User };
 export type Activity = {
   id: string;

@@ -83,6 +83,26 @@ function issueBody(v) {
   return b;
 }
 
+/** Flags de filtro → query string da API. Listas separadas por vírgula = OU. */
+function filterQuery(v) {
+  const qs = new URLSearchParams();
+  if (v.project) qs.set("project", v.project);
+  if (v.view) qs.set("view", v.view);
+  if (v.status) qs.set("status", v.status);
+  if (v.assignee) qs.set("assignee", v.assignee);
+  if (v.label) qs.set("label", v.label);
+  if (v.priority) {
+    const ps = v.priority.split(",").map((p) => PRIORITY[p.trim().toLowerCase()] ?? Number(p));
+    if (ps.some((p) => !(p >= 0 && p <= 4))) die("prioridade: none|urgent|high|medium|low ou 0-4");
+    qs.set("priority", ps.join(","));
+  }
+  if (v.q) qs.set("q", v.q);
+  if (v.due) qs.set("due", v.due);
+  if (v.sort) qs.set("sort", v.sort);
+  if (v.open) qs.set("hideDone", "true");
+  return qs;
+}
+
 const HELP = `PMBr CLI
 
 Configuração:
@@ -96,7 +116,11 @@ Projetos:
   pmbr project create <KEY> <nome> [--color #RRGGBB] [--description txt]
 
 Issues:
-  pmbr issues [--project KEY] [--status nome] [--assignee me|none|email] [--label x] [--q texto] [--open]
+  pmbr issues [--project KEY] [--status a,b] [--assignee me,none,email] [--label a,b] [--priority urgent,high]
+              [--due overdue|week|none|any] [--q texto] [--open] [--sort priority|updated|created|due|title]
+              [--view "nome da visão"]        (listas com vírgula = OU; campos diferentes = E)
+  pmbr views [--project KEY]
+  pmbr view create "<nome>" [--project KEY] [mesmos filtros de issues]
   pmbr issue show <PMB-1>
   pmbr issue create --project KEY --title "..." [--description] [--status] [--priority] [--assignee] [--labels a,b] [--due AAAA-MM-DD]
   pmbr issue update <PMB-1> [--title] [--description] [--status] [--priority] [--assignee] [--labels a,b] [--due]
@@ -124,6 +148,8 @@ const { values: v, positionals: pos } = parseArgs({
     labels: { type: "string" },
     label: { type: "string" },
     due: { type: "string" },
+    sort: { type: "string" },
+    view: { type: "string" },
     color: { type: "string" },
     q: { type: "string" },
     open: { type: "boolean" },
@@ -189,15 +215,36 @@ switch (cmd) {
     break;
   }
   case "issues": {
-    const qs = new URLSearchParams();
-    if (v.project) qs.set("project", v.project);
-    if (v.status) qs.set("status", v.status);
-    if (v.assignee) qs.set("assignee", v.assignee);
-    if (v.label) qs.set("label", v.label);
-    if (v.q) qs.set("q", v.q);
-    if (v.open) qs.set("statusType", "backlog,unstarted,started");
-    const { issues } = await api("GET", `/api/issues?${qs}`);
+    const { issues } = await api("GET", `/api/issues?${filterQuery(v)}`);
     out(issues, printIssues);
+    break;
+  }
+  case "views": {
+    const { views } = await api("GET", v.project ? `/api/views?project=${v.project}` : "/api/views");
+    out(views, (vs) => {
+      if (!vs.length) return console.log("(nenhuma visão)");
+      for (const x of vs) {
+        const f = Object.entries(x.filters)
+          .filter(([k]) => k !== "project")
+          .map(([k, val]) => `${k}=${Array.isArray(val) ? val.join(",") : val}`)
+          .join(" ");
+        console.log(`${pad(x.project?.key ?? "global", 8)} ${pad(x.name, 28)} ${f}`);
+      }
+    });
+    break;
+  }
+  case "view": {
+    if (sub !== "create" || !rest.length) die('use: pmbr view create "<nome>" [--project KEY] [filtros…]');
+    const qs = filterQuery(v);
+    const filters = {};
+    for (const k of ["status", "assignee", "label"]) if (qs.get(k)) filters[k] = qs.get(k).split(",");
+    if (qs.get("priority")) filters.priority = qs.get("priority").split(",").map(Number);
+    if (qs.get("q")) filters.q = qs.get("q");
+    if (qs.get("due")) filters.due = qs.get("due");
+    if (qs.get("sort")) filters.sort = qs.get("sort");
+    if (qs.get("hideDone")) filters.hideDone = true;
+    const { view } = await api("POST", "/api/views", { name: rest.join(" "), project: v.project ?? null, filters });
+    out(view, (x) => console.log(`visão criada: ${x.name} (${x.project?.key ?? "global"})`));
     break;
   }
   case "issue": {

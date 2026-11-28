@@ -13,6 +13,7 @@ const INSTRUCTIONS = `PMBr é o gerenciador de projetos (estilo Linear) do usuá
 - Projetos têm uma chave curta (ex.: PMB). Issues são identificadas por "<CHAVE>-<número>" (ex.: PMB-12).
 - Status padrão: Backlog, Todo, In Progress, In Review, Done, Canceled. Use get_project para ver os status/labels reais.
 - Prioridade: none, urgent, high, medium, low.
+- list_issues combina filtros (listas = OU dentro do campo, E entre campos), prazo (overdue/week), ordenação e visões salvas (list_views).
 - assignee aceita "me" (você), um e-mail ou null para remover. list_users mostra quem existe.
 - Antes de começar a trabalhar numa issue, mova para "In Progress"; ao terminar, "Done" e comente o que foi feito.
 - Sempre cite issues pelo identificador e inclua o link (campo url).`;
@@ -135,36 +136,114 @@ export function buildServer(api, { webUrl }) {
     }),
   );
 
+  // Listas: OU dentro do campo, E entre campos (como no Linear). Aceita string única ou lista.
+  const many = (inner) => z.union([inner, z.array(inner)]).optional();
+  const arr = (v) => (v === undefined ? undefined : Array.isArray(v) ? v : [v]);
+  const sortInput = z
+    .enum(["manual", "priority", "updated", "created", "due", "title"])
+    .describe("Ordenação: manual (padrão), priority, updated, created, due ou title");
+  const dueInput = z.enum(["overdue", "week", "none", "any"]).describe("Prazo: overdue (atrasadas), week (próx. 7 dias), none, any");
+
+  /** Converte argumentos de filtro do MCP para a query string da API. */
+  function filterQuery(a) {
+    const qs = new URLSearchParams();
+    if (a.project) qs.set("project", a.project);
+    if (a.view) qs.set("view", a.view);
+    const lists = { status: arr(a.status), assignee: arr(a.assignee), label: arr(a.label) };
+    for (const [k, v] of Object.entries(lists)) if (v?.length) qs.set(k, v.join(","));
+    const pr = arr(a.priority);
+    if (pr?.length) qs.set("priority", pr.map(toPriority).join(","));
+    if (a.query) qs.set("q", a.query);
+    if (a.due) qs.set("due", a.due);
+    if (a.sort) qs.set("sort", a.sort);
+    if (a.open) qs.set("hideDone", "true");
+    return qs;
+  }
+
+  const filterFields = {
+    project: z.string().optional().describe("Chave do projeto, ex.: PMB"),
+    status: many(z.string()).describe('Nome(s) de status, ex.: ["Todo", "In Progress"]'),
+    assignee: many(z.string()).describe('"me", "none" e/ou e-mails'),
+    label: many(z.string()).describe("Label(s) — basta ter uma delas"),
+    priority: many(priorityInput),
+    query: z.string().optional().describe("Busca em título, descrição e comentários; aceita identificador (PMB-12)"),
+    due: dueInput.optional(),
+    open: z.boolean().optional().describe("true = oculta concluídas/canceladas"),
+  };
+
   server.registerTool(
     "list_issues",
     {
       title: "Listar issues",
       description:
-        "Lista issues com filtros. Sem filtros, retorna issues de todos os projetos. Use open=true para só as não concluídas.",
+        "Lista issues com filtros combináveis. Sem filtros, retorna issues de todos os projetos. " +
+        "Pode partir de uma visão salva (view) e sobrescrever campos.",
       inputSchema: {
-        project: z.string().optional().describe("Chave do projeto, ex.: PMB"),
-        status: z.string().optional().describe('Nome do status, ex.: "In Progress"'),
-        assignee: z.string().optional().describe('"me", "none" ou e-mail'),
-        label: z.string().optional(),
-        priority: priorityInput.optional(),
-        query: z.string().optional().describe("Texto para buscar no título/descrição, ou um identificador"),
-        open: z.boolean().optional().describe("true = apenas Backlog/Todo/In Progress/In Review"),
+        ...filterFields,
+        view: z.string().optional().describe("Nome ou id de visão salva (veja list_views)"),
+        sort: sortInput.optional(),
         limit: z.number().int().min(1).max(200).optional().describe("Máximo de resultados (padrão 50)"),
       },
       annotations: READ,
     },
-    safe(async ({ project, status, assignee, label, priority, query, open, limit = 50 }) => {
-      const qs = new URLSearchParams();
-      if (project) qs.set("project", project);
-      if (status) qs.set("status", status);
-      if (assignee) qs.set("assignee", assignee);
-      if (label) qs.set("label", label);
-      if (priority) qs.set("priority", String(toPriority(priority)));
-      if (query) qs.set("q", query);
-      if (open) qs.set("statusType", "backlog,unstarted,started");
+    safe(async ({ limit = 50, ...a }) => {
+      const qs = filterQuery(a);
       qs.set("limit", String(limit));
       const { issues } = await api("GET", `/api/issues?${qs}`);
       return ok({ count: issues.length, issues: issues.map((i) => slim(i)) });
+    }),
+  );
+
+  const describeFilters = (f) =>
+    Object.fromEntries(
+      Object.entries(f).map(([k, v]) => [k, k === "priority" ? v.map((p) => PRIORITY_NAMES[p]) : v]),
+    );
+
+  server.registerTool(
+    "list_views",
+    {
+      title: "Listar visões salvas",
+      description: "Lista visões salvas (filtros com nome). Use o nome em list_issues(view=...).",
+      inputSchema: { project: z.string().optional().describe("Chave do projeto; omita para todas") },
+      annotations: READ,
+    },
+    safe(async ({ project }) => {
+      const { views } = await api("GET", project ? `/api/views?project=${encodeURIComponent(project)}` : "/api/views");
+      return ok(
+        views.map((v) => ({
+          id: v.id,
+          name: v.name,
+          project: v.project?.key ?? null,
+          filters: describeFilters(v.filters),
+        })),
+      );
+    }),
+  );
+
+  server.registerTool(
+    "create_view",
+    {
+      title: "Salvar visão",
+      description: "Salva um conjunto de filtros com nome, visível para todos (aba no projeto, ou global se sem projeto).",
+      inputSchema: { name: z.string(), ...filterFields, sort: sortInput.optional() },
+      annotations: WRITE,
+    },
+    safe(async ({ name, project, ...a }) => {
+      const filters = {};
+      for (const k of ["status", "assignee", "label"]) if (arr(a[k])?.length) filters[k] = arr(a[k]);
+      if (arr(a.priority)?.length) filters.priority = arr(a.priority).map(toPriority);
+      if (a.query) filters.q = a.query;
+      if (a.due) filters.due = a.due;
+      if (a.sort) filters.sort = a.sort;
+      if (a.open) filters.hideDone = true;
+      const { view } = await api("POST", "/api/views", { name, project: project ?? null, filters });
+      const qs = new URLSearchParams([...filterQuery({ ...a }).entries(), ["view", view.id]]);
+      return ok({
+        id: view.id,
+        name: view.name,
+        project: view.project?.key ?? null,
+        url: view.project ? `${webUrl}/p/${view.project.key}?${qs}` : `${webUrl}/issues?${qs}`,
+      });
     }),
   );
 

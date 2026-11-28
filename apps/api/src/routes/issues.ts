@@ -3,7 +3,9 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { requireAuth } from "../auth.js";
 import { prisma } from "../db.js";
+import { buildIssueOrder, buildIssueWhere, filtersFromQuery, mergeFilters, sortByPriority } from "../filters.js";
 import { issueInclude, parseIdentifier, serializeIssue, userSelect } from "../serialize.js";
+import { findView, viewFilters } from "./views.js";
 
 /** Campos de issue aceitos tanto por ID quanto por nome (facilita CLI e agentes). */
 const issueFields = {
@@ -83,43 +85,29 @@ async function loadIssue(identifier: string, reply: FastifyReply) {
 export async function issueRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
 
-  app.get<{
-    Querystring: {
-      project?: string;
-      status?: string;
-      statusType?: string;
-      assignee?: string;
-      label?: string;
-      q?: string;
-      priority?: string;
-      limit?: string;
-    };
-  }>("/api/issues", async (req) => {
-    const { project, status, statusType, assignee, label, q, priority, limit } = req.query;
-    const where: Prisma.IssueWhereInput = {};
-    if (project) where.project = { key: project.toUpperCase() };
-    if (status) where.status = { name: { equals: status, mode: "insensitive" } };
-    if (statusType) where.status = { ...(where.status as object), type: { in: statusType.split(",") as never } };
-    if (assignee === "me") where.assigneeId = req.user.id;
-    else if (assignee === "none") where.assigneeId = null;
-    else if (assignee) where.assignee = { email: assignee.toLowerCase() };
-    if (label) where.labels = { some: { name: { equals: label, mode: "insensitive" } } };
-    if (priority) where.priority = { in: priority.split(",").map(Number) };
-    if (q) {
-      const parsed = parseIdentifier(q);
-      where.OR = [
-        { title: { contains: q, mode: "insensitive" } },
-        { description: { contains: q, mode: "insensitive" } },
-        ...(parsed ? [{ number: parsed.number, project: { key: parsed.key } }] : []),
-      ];
+  /**
+   * Filtros (listas aceitam "a,b" ou parâmetros repetidos):
+   * project, q, status, statusType, priority, assignee (me|none|e-mail), label,
+   * due (overdue|week|none|any), hideDone, sort (manual|priority|updated|created|due|title),
+   * view (id ou nome de visão salva — filtros explícitos sobrescrevem os da visão), limit.
+   */
+  app.get<{ Querystring: Record<string, string | string[] | undefined> }>("/api/issues", async (req, reply) => {
+    let filters = filtersFromQuery(req.query);
+    const viewRef = typeof req.query.view === "string" ? req.query.view : undefined;
+    if (viewRef) {
+      const view = await findView(viewRef, filters.project);
+      if (!view) return reply.code(404).send({ error: `Visão "${viewRef}" não encontrada` });
+      filters = mergeFilters(viewFilters(view), filters);
     }
+    const take = Math.min(Number(req.query.limit) || 500, 1000);
     const issues = await prisma.issue.findMany({
-      where,
+      where: buildIssueWhere(filters, req.user.id),
       include: issueInclude,
-      orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
-      take: Math.min(Number(limit) || 500, 1000),
+      orderBy: buildIssueOrder(filters.sort),
+      take,
     });
-    return { issues: issues.map(serializeIssue) };
+    const sorted = filters.sort === "priority" ? sortByPriority(issues) : issues;
+    return { issues: sorted.map(serializeIssue), filters };
   });
 
   app.post("/api/issues", async (req, reply) => {

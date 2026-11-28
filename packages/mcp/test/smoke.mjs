@@ -35,7 +35,7 @@ async function run(label, transport) {
   const client = new Client({ name: "pmbr-smoke", version: "0.0.0" });
   await client.connect(transport);
   const { tools } = await client.listTools();
-  check(tools.length >= 12, `${tools.length} ferramentas: ${tools.map((t) => t.name).join(", ")}`);
+  check(tools.length >= 15, `${tools.length} ferramentas: ${tools.map((t) => t.name).join(", ")}`);
 
   const me = await call(client, "whoami");
   check(!!me.email, `whoami → ${me.name} <${me.email}>`);
@@ -77,7 +77,76 @@ async function run(label, transport) {
   const del = await call(client, "delete_issue", { identifier: id });
   check(typeof del === "string", `delete_issue → ${del}`);
 
+  if (label === "stdio") await filterChecks(client);
   await client.close();
+}
+
+/** Filtros combinados, ordenação, prazo e visões salvas (PMB-2). Cria e remove seus próprios dados. */
+async function filterChecks(client) {
+  console.log("  — filtros —");
+  const tag = `flt${Date.now().toString(36)}`; // label única isola os dados do teste
+  const today = new Date().toISOString().slice(0, 10);
+  const past = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10);
+  const specs = [
+    { title: `${tag} A urgente atrasada`, priority: "urgent", status: "Todo", dueDate: past, assignee: "me" },
+    { title: `${tag} B alta hoje`, priority: "high", status: "In Progress", dueDate: today },
+    { title: `${tag} C sem prioridade`, priority: "none", status: "Todo", body: "palavra-secreta" },
+    { title: `${tag} D baixa concluída`, priority: "low", status: "Done", dueDate: past, assignee: "me" },
+  ];
+  const ids = {};
+  for (const s of specs) {
+    const { body, ...rest } = s;
+    const r = await call(client, "create_issue", { project: "PMB", labels: [tag], ...rest });
+    ids[s.title.split(" ")[1]] = r.identifier;
+    if (body) await call(client, "add_comment", { identifier: r.identifier, body });
+  }
+  const q = async (args) => (await call(client, "list_issues", { label: tag, ...args })).issues?.map((i) => i.title.split(" ")[1]) ?? [];
+  const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+  let r = await q({ status: ["Todo", "In Progress"], sort: "title" });
+  check(eq(r, ["A", "B", "C"]), `status OU → ${r}`);
+  r = await q({ priority: ["urgent", "high"], assignee: "me" });
+  check(eq(r, ["A"]), `prioridade E responsável → ${r}`);
+  r = await q({ sort: "priority" });
+  check(eq(r, ["A", "B", "D", "C"]), `ordenar por prioridade (sem prioridade por último) → ${r}`);
+  r = await q({ due: "overdue", sort: "title" });
+  check(eq(r, ["A"]), `atrasadas (ignora concluídas) → ${r}`);
+  r = await q({ due: "week" });
+  check(eq(r, ["B"]), `próximos 7 dias → ${r}`);
+  r = await q({ due: "none" });
+  check(eq(r, ["C"]), `sem prazo → ${r}`);
+  r = await q({ open: true, sort: "title" });
+  check(eq(r, ["A", "B", "C"]), `ocultar concluídas → ${r}`);
+  r = await q({ query: "palavra-secreta" });
+  check(eq(r, ["C"]), `busca em comentários → ${r}`);
+  r = (await call(client, "list_issues", { query: ids.B })).issues?.map((i) => i.identifier) ?? [];
+  check(eq(r, [ids.B]), `busca por identificador → ${r}`);
+
+  const view = await call(client, "create_view", { name: `${tag} urgentes`, project: "PMB", priority: ["urgent", "high"], sort: "priority" });
+  check(!!view.id && view.url?.includes("view="), `create_view → ${view.name}`);
+  const views = await call(client, "list_views", { project: "PMB" });
+  check(views.some?.((v) => v.id === view.id && eq(v.filters.priority, ["urgent", "high"])), "list_views mostra a visão");
+  r = await q({ view: `${tag} urgentes` });
+  check(eq(r, ["A", "B"]), `list_issues(view) → ${r}`);
+  r = await q({ view: view.id, priority: ["low"] });
+  check(eq(r, ["D"]), `visão + filtro explícito sobrescreve → ${r}`);
+  const bad = await call(client, "list_issues", { view: "não-existe-xyz" });
+  check(!!bad.error, `visão inexistente → ${bad.error}`);
+
+  // limpeza
+  for (const id of Object.values(ids)) await call(client, "delete_issue", { identifier: id });
+  const auth = { Authorization: `Bearer ${cfg.token}` };
+  await fetch(`${cfg.url}/api/views/${view.id}`, { method: "DELETE", headers: auth });
+  await deleteTestLabels((n) => n === tag);
+}
+
+/** Remove labels criadas pelos testes (create_issue cria labels novas automaticamente). */
+async function deleteTestLabels(match) {
+  const auth = { Authorization: `Bearer ${cfg.token}` };
+  const { project } = await fetch(`${cfg.url}/api/projects/PMB`, { headers: auth }).then((r) => r.json());
+  for (const l of project.labels.filter((l) => match(l.name))) {
+    await fetch(`${cfg.url}/api/projects/PMB/labels/${l.id}`, { method: "DELETE", headers: auth });
+  }
 }
 
 if (only !== "http") {
@@ -97,5 +166,6 @@ if (only !== "stdio") {
   );
 }
 
+await deleteTestLabels((n) => /^flt[a-z0-9]+$/.test(n)); // sobras de execuções interrompidas
 console.log(failures ? `\n${failures} falha(s)` : "\nTudo ok");
 process.exit(failures ? 1 : 0);

@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { api, PRIORITIES, type Issue, type Project } from "../api";
-import { useProject, useUsers } from "../hooks";
+import { useProject, useProjects, useUsers } from "../hooks";
 
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   useEffect(() => {
@@ -92,21 +92,25 @@ export function NewProjectModal({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** projectKey ausente (página global) → mostra seletor de projeto. Status é enviado por nome. */
 export function NewIssueModal({
-  projectKey,
-  defaultStatusId,
+  projectKey: fixedProject,
+  defaultStatus,
   onClose,
 }: {
-  projectKey: string;
-  defaultStatusId?: string;
+  projectKey?: string;
+  defaultStatus?: string;
   onClose: () => void;
 }) {
   const qc = useQueryClient();
+  const { data: projects } = useProjects();
+  const [chosenProject, setChosenProject] = useState("");
+  const projectKey = fixedProject ?? (chosenProject || projects?.[0]?.key || "");
   const { data: project } = useProject(projectKey);
   const { data: users } = useUsers();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [statusId, setStatusId] = useState(defaultStatusId ?? "");
+  const [status, setStatus] = useState(defaultStatus ?? "");
   const [priority, setPriority] = useState(0);
   const [assigneeId, setAssigneeId] = useState("");
 
@@ -119,7 +123,7 @@ export function NewIssueModal({
           title,
           description,
           priority,
-          ...(statusId ? { statusId } : {}),
+          ...(status ? { status } : {}),
           assigneeId: assigneeId || null,
         },
       }),
@@ -131,7 +135,16 @@ export function NewIssueModal({
   });
 
   return (
-    <Modal title={`Nova issue · ${projectKey}`} onClose={onClose}>
+    <Modal title={fixedProject ? `Nova issue · ${fixedProject}` : "Nova issue"} onClose={onClose}>
+      {!fixedProject && (
+        <select className="input mb-3" value={projectKey} onChange={(e) => setChosenProject(e.target.value)} aria-label="Projeto">
+          {projects?.map((p) => (
+            <option key={p.key} value={p.key}>
+              {p.name} ({p.key})
+            </option>
+          ))}
+        </select>
+      )}
       <form
         className="flex flex-col gap-3"
         onSubmit={(e) => {
@@ -150,10 +163,10 @@ export function NewIssueModal({
           }}
         />
         <div className="grid grid-cols-3 gap-2">
-          <select className="input" value={statusId} onChange={(e) => setStatusId(e.target.value)}>
+          <select className="input" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">Status padrão (Todo)</option>
             {project?.statuses?.map((s) => (
-              <option key={s.id} value={s.id}>
+              <option key={s.id} value={s.name}>
                 {s.name}
               </option>
             ))}

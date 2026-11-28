@@ -18,6 +18,7 @@ model User {
   created      Issue[]    @relation("creator")
   comments     Comment[]
   activities   Activity[]
+  views        View[]
 }
 
 enum TokenKind {
@@ -53,6 +54,24 @@ model Project {
   statuses     Status[]
   labels       Label[]
   issues       Issue[]
+  views        View[]
+}
+
+/// Visão salva: um conjunto de filtros com nome. projectId nulo = visão global (todos os projetos).
+model View {
+  id        String   @id @default(cuid())
+  name      String
+  projectId String?
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// Mesmo formato de IssueFilters (apps/api/src/filters.ts)
+  filters   Json
+  creatorId String
+  creator   User     @relation(fields: [creatorId], references: [id])
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([projectId])
 }
 
 enum StatusType {

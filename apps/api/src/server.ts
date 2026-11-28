@@ -5,6 +5,7 @@ import { prisma } from "./db.js";
 import { authRoutes } from "./routes/auth.js";
 import { issueRoutes } from "./routes/issues.js";
 import { projectRoutes } from "./routes/projects.js";
+import { viewRoutes } from "./routes/views.js";
 
 const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? "info" } });
 
@@ -32,6 +33,7 @@ app.get("/api/health", async () => {
 await app.register(authRoutes);
 await app.register(projectRoutes);
 await app.register(issueRoutes);
+await app.register(viewRoutes);
 
 const port = Number(process.env.API_PORT ?? 4000);
 const host = process.env.API_HOST ?? "127.0.0.1";

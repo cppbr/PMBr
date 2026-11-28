@@ -1,10 +1,26 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import type { Issue, Status } from "../api";
+import type { Issue, StatusOption } from "../api";
 import { useUpdateIssue } from "../hooks";
 import { Avatar, PriorityIcon, StatusIcon } from "./icons";
 
-const fmtDate = (d: string) => new Date(d).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
+const fmtDate = (d: string) => new Date(d).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", timeZone: "UTC" });
+const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+const inColumn = (i: Issue, s: StatusOption) => sameName(i.status.name, s.name);
+
+function isOverdue(i: Issue) {
+  if (!i.dueDate || ["completed", "canceled"].includes(i.status.type)) return false;
+  return i.dueDate.slice(0, 10) < new Date().toISOString().slice(0, 10);
+}
+
+function DueChip({ issue }: { issue: Issue }) {
+  if (!issue.dueDate) return null;
+  return (
+    <span className={`chip ${isOverdue(issue) ? "border-red-500/50 text-red-400" : ""}`} title={isOverdue(issue) ? "Atrasada" : "Prazo"}>
+      {fmtDate(issue.dueDate)}
+    </span>
+  );
+}
 
 function LabelChips({ issue }: { issue: Issue }) {
   return (
@@ -19,6 +35,15 @@ function LabelChips({ issue }: { issue: Issue }) {
   );
 }
 
+function ProjectChip({ issue }: { issue: Issue }) {
+  return (
+    <span className="chip">
+      <span className="h-2 w-2 rounded-sm" style={{ background: issue.project.color }} />
+      {issue.project.name}
+    </span>
+  );
+}
+
 export function IssueRow({ issue, showProject }: { issue: Issue; showProject?: boolean }) {
   return (
     <Link
@@ -29,14 +54,9 @@ export function IssueRow({ issue, showProject }: { issue: Issue; showProject?: b
       <span className="w-16 shrink-0 font-mono text-xs text-muted">{issue.identifier}</span>
       <StatusIcon status={issue.status} />
       <span className="min-w-0 flex-1 truncate">{issue.title}</span>
-      {showProject && (
-        <span className="chip">
-          <span className="h-2 w-2 rounded-sm" style={{ background: issue.project.color }} />
-          {issue.project.name}
-        </span>
-      )}
+      {showProject && <ProjectChip issue={issue} />}
       <LabelChips issue={issue} />
-      {issue.dueDate && <span className="text-xs text-muted">{fmtDate(issue.dueDate)}</span>}
+      <DueChip issue={issue} />
       {issue.commentCount > 0 && <span className="text-xs text-muted">💬 {issue.commentCount}</span>}
       <Avatar user={issue.assignee} />
     </Link>
@@ -44,45 +64,73 @@ export function IssueRow({ issue, showProject }: { issue: Issue; showProject?: b
 }
 
 /** Lista agrupada por status (como no Linear). */
-export function IssueList({ issues, statuses, onAdd }: { issues: Issue[]; statuses: Status[]; onAdd: (statusId: string) => void }) {
+export function IssueList({
+  issues,
+  statuses,
+  showProject,
+  onAdd,
+}: {
+  issues: Issue[];
+  statuses: StatusOption[];
+  showProject?: boolean;
+  onAdd: (status: string) => void;
+}) {
   return (
     <div>
       {statuses.map((s) => {
-        const group = issues.filter((i) => i.statusId === s.id);
+        const group = issues.filter((i) => inColumn(i, s));
         if (!group.length) return null;
         return (
-          <section key={s.id}>
+          <section key={s.name}>
             <header className="flex items-center gap-2 bg-panel px-6 py-2 text-sm">
               <StatusIcon status={s} />
               <span className="font-medium">{s.name}</span>
               <span className="text-muted">{group.length}</span>
-              <button className="ml-auto text-muted hover:text-fg" onClick={() => onAdd(s.id)} title="Nova issue">
+              <button className="ml-auto text-muted hover:text-fg" onClick={() => onAdd(s.name)} title="Nova issue">
                 +
               </button>
             </header>
             {group.map((i) => (
-              <IssueRow key={i.id} issue={i} />
+              <IssueRow key={i.id} issue={i} showProject={showProject} />
             ))}
           </section>
         );
       })}
-      {issues.length === 0 && <p className="px-6 py-10 text-center text-muted">Nenhuma issue encontrada.</p>}
+      {issues.length === 0 && <p className="px-6 py-10 text-center text-muted">Nenhuma issue ainda. Aperte C para criar.</p>}
     </div>
   );
 }
 
-/** Quadro kanban com arrastar e soltar (HTML5 DnD, sem dependências). */
-export function IssueBoard({ issues, statuses, onAdd }: { issues: Issue[]; statuses: Status[]; onAdd: (statusId: string) => void }) {
+/**
+ * Quadro kanban com arrastar e soltar (HTML5 DnD, sem dependências).
+ * reorder=false (lista ordenada por outro critério): arrastar só muda o status.
+ */
+export function IssueBoard({
+  issues,
+  statuses,
+  reorder = true,
+  onAdd,
+}: {
+  issues: Issue[];
+  statuses: StatusOption[];
+  reorder?: boolean;
+  onAdd: (status: string) => void;
+}) {
   const update = useUpdateIssue();
   const [dragId, setDragId] = useState<string | null>(null);
-  const [over, setOver] = useState<{ statusId: string; index: number } | null>(null);
+  const [over, setOver] = useState<{ status: string; index: number } | null>(null);
 
-  function drop(statusId: string, index: number) {
+  function drop(status: string, index: number) {
     const issue = issues.find((i) => i.identifier === dragId);
     setDragId(null);
     setOver(null);
     if (!issue) return;
-    const col = issues.filter((i) => i.statusId === statusId && i.id !== issue.id);
+    const statusChanged = !sameName(issue.status.name, status);
+    if (!reorder) {
+      if (statusChanged) update.mutate({ identifier: issue.identifier, patch: { status } });
+      return;
+    }
+    const col = issues.filter((i) => sameName(i.status.name, status) && i.id !== issue.id);
     const before = col[index - 1]?.sortOrder;
     const after = col[index]?.sortOrder;
     const sortOrder =
@@ -93,35 +141,36 @@ export function IssueBoard({ issues, statuses, onAdd }: { issues: Issue[]; statu
           : after === undefined
             ? before + 1
             : (before + after) / 2;
-    if (issue.statusId === statusId && issue.sortOrder === sortOrder) return;
+    if (!statusChanged && issue.sortOrder === sortOrder) return;
     update.mutate({
       identifier: issue.identifier,
-      patch: { sortOrder, ...(issue.statusId !== statusId ? { statusId } : {}) },
+      patch: { sortOrder, ...(statusChanged ? { status } : {}) },
     });
   }
 
   return (
     <div className="flex h-full gap-3 overflow-x-auto p-4">
       {statuses.map((s) => {
-        const col = issues.filter((i) => i.statusId === s.id);
+        const col = issues.filter((i) => inColumn(i, s));
+        const isOver = over && sameName(over.status, s.name);
         return (
           <div
-            key={s.id}
-            className={`flex w-72 shrink-0 flex-col rounded-lg bg-panel ${over?.statusId === s.id ? "ring-1 ring-accent/60" : ""}`}
+            key={s.name}
+            className={`flex w-72 shrink-0 flex-col rounded-lg bg-panel ${isOver ? "ring-1 ring-accent/60" : ""}`}
             onDragOver={(e) => {
               e.preventDefault();
-              if (over?.statusId !== s.id) setOver({ statusId: s.id, index: col.length });
+              if (!isOver) setOver({ status: s.name, index: col.length });
             }}
             onDrop={(e) => {
               e.preventDefault();
-              drop(s.id, over?.statusId === s.id ? over.index : col.length);
+              drop(s.name, isOver ? over.index : col.length);
             }}
           >
             <header className="flex items-center gap-2 px-3 py-2.5 text-sm">
               <StatusIcon status={s} />
               <span className="font-medium">{s.name}</span>
               <span className="text-muted">{col.length}</span>
-              <button className="ml-auto text-muted hover:text-fg" onClick={() => onAdd(s.id)} title="Nova issue">
+              <button className="ml-auto text-muted hover:text-fg" onClick={() => onAdd(s.name)} title="Nova issue">
                 +
               </button>
             </header>
@@ -144,19 +193,19 @@ export function IssueBoard({ issues, statuses, onAdd }: { issues: Issue[]; statu
                     e.stopPropagation();
                     const rect = e.currentTarget.getBoundingClientRect();
                     const index = e.clientY < rect.top + rect.height / 2 ? idx : idx + 1;
-                    if (over?.statusId !== s.id || over.index !== index) setOver({ statusId: s.id, index });
+                    if (!isOver || over.index !== index) setOver({ status: s.name, index });
                   }}
                   onDrop={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
                     // índice relativo à coluna sem o item arrastado
                     const dragged = col.findIndex((c) => c.identifier === dragId);
-                    const target = over?.index ?? idx;
-                    drop(s.id, dragged !== -1 && dragged < target ? target - 1 : target);
+                    const target = isOver ? over.index : idx;
+                    drop(s.name, dragged !== -1 && dragged < target ? target - 1 : target);
                   }}
                   className={`block rounded-md border border-line bg-panel-2 p-3 hover:border-muted/50 ${
                     dragId === i.identifier ? "opacity-40" : ""
-                  } ${over?.statusId === s.id && over.index === idx && dragId ? "border-t-accent" : ""}`}
+                  } ${isOver && reorder && over.index === idx && dragId ? "border-t-accent" : ""}`}
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-xs text-muted">{i.identifier}</span>
@@ -166,7 +215,7 @@ export function IssueBoard({ issues, statuses, onAdd }: { issues: Issue[]; statu
                   <div className="mt-2 flex flex-wrap items-center gap-1.5">
                     <PriorityIcon priority={i.priority} />
                     <LabelChips issue={i} />
-                    {i.dueDate && <span className="chip">{fmtDate(i.dueDate)}</span>}
+                    <DueChip issue={i} />
                   </div>
                 </Link>
               ))}

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { MD_ACCEPT, readMarkdownFile } from "../mdImport";
 import { Markdown } from "./Markdown";
 
 type Props = {
@@ -10,17 +11,49 @@ type Props = {
   ariaLabel?: string;
   onKeyDown?: React.KeyboardEventHandler<HTMLTextAreaElement>;
   onBlur?: React.FocusEventHandler<HTMLTextAreaElement>;
-  /** conteúdo extra à direita das abas (ex.: botão de importar) */
-  toolbar?: React.ReactNode;
+  /** habilita "Importar .md" e arrastar-soltar; recebe o texto do arquivo (o arquivo é descartado) */
+  onImport?: (text: string, fileName: string) => void;
 };
 
-/** Textarea de Markdown com abas Escrever / Visualizar. */
-export function MarkdownEditor({ value, onChange, placeholder, className = "min-h-32", autoFocus, ariaLabel, onKeyDown, onBlur, toolbar }: Props) {
+/** Textarea de Markdown com abas Escrever / Visualizar e importação opcional de .md. */
+export function MarkdownEditor({ value, onChange, placeholder, className = "min-h-32", autoFocus, ariaLabel, onKeyDown, onBlur, onImport }: Props) {
   const [tab, setTab] = useState<"write" | "preview">("write");
+  const [dragging, setDragging] = useState(false);
+  const [importError, setImportError] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const importFile = async (file: File | undefined) => {
+    if (!file || !onImport) return;
+    setImportError("");
+    try {
+      onImport(await readMarkdownFile(file), file.name);
+      setTab("write");
+    } catch (e) {
+      setImportError((e as Error).message);
+    }
+  };
+
   const tabCls = (t: typeof tab) =>
     `rounded px-2 py-0.5 text-xs ${tab === t ? "bg-panel-2 text-fg" : "text-muted hover:text-fg"}`;
   return (
-    <div className="rounded-md border border-line bg-panel focus-within:border-accent">
+    <div
+      className={`rounded-md border bg-panel focus-within:border-accent ${dragging ? "border-accent ring-2 ring-accent/30" : "border-line"}`}
+      onDragOver={(e) => {
+        if (!onImport || !e.dataTransfer.types.includes("Files")) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "copy";
+        setDragging(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+      }}
+      onDrop={(e) => {
+        if (!onImport || !e.dataTransfer.files.length) return;
+        e.preventDefault();
+        setDragging(false);
+        importFile(e.dataTransfer.files[0]);
+      }}
+    >
       <div className="flex items-center gap-1 border-b border-line px-2 py-1" role="tablist">
         <button type="button" role="tab" aria-selected={tab === "write"} className={tabCls("write")} onClick={() => setTab("write")}>
           Escrever
@@ -28,8 +61,30 @@ export function MarkdownEditor({ value, onChange, placeholder, className = "min-
         <button type="button" role="tab" aria-selected={tab === "preview"} className={tabCls("preview")} onClick={() => setTab("preview")}>
           Visualizar
         </button>
-        <span className="ml-auto flex items-center gap-1 text-xs text-muted">
-          {toolbar}
+        <span className="ml-auto flex items-center gap-2 text-xs text-muted">
+          {onImport && (
+            <>
+              <button
+                type="button"
+                className="rounded px-2 py-0.5 hover:bg-panel-2 hover:text-fg"
+                title="Importar o texto de um arquivo .md (o arquivo não é guardado). Também dá para arrastar e soltar."
+                onClick={() => fileRef.current?.click()}
+              >
+                Importar .md
+              </button>
+              <input
+                ref={fileRef}
+                type="file"
+                accept={MD_ACCEPT}
+                className="hidden"
+                aria-label="Arquivo Markdown"
+                onChange={(e) => {
+                  importFile(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+            </>
+          )}
           <span className="hidden sm:inline">Markdown</span>
         </span>
       </div>
@@ -37,7 +92,7 @@ export function MarkdownEditor({ value, onChange, placeholder, className = "min-
         <textarea
           className={`block w-full resize-y bg-transparent px-3 py-2 text-base leading-relaxed outline-none placeholder:text-muted sm:text-sm ${className}`}
           aria-label={ariaLabel}
-          placeholder={placeholder}
+          placeholder={dragging ? "Solte o arquivo .md aqui" : placeholder}
           value={value}
           autoFocus={autoFocus}
           onChange={(e) => onChange(e.target.value)}
@@ -48,6 +103,11 @@ export function MarkdownEditor({ value, onChange, placeholder, className = "min-
         <div className={`px-3 py-2 ${className}`}>
           {value.trim() ? <Markdown>{value}</Markdown> : <p className="text-sm text-muted">Nada para visualizar.</p>}
         </div>
+      )}
+      {importError && (
+        <p role="alert" className="border-t border-line px-3 py-1.5 text-xs text-red-400">
+          {importError}
+        </p>
       )}
     </div>
   );

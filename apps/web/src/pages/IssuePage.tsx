@@ -8,6 +8,7 @@ import { Markdown } from "../components/Markdown";
 import { MarkdownEditor } from "../components/MarkdownEditor";
 import { useActivity, useComments, useCycles, useIssue, useProject, useUpdateIssue, useUsers } from "../hooks";
 import { useHotkeys } from "../hotkeys";
+import { appendText } from "../mdImport";
 import { useContextIssue } from "../palette/PaletteProvider";
 
 const fmt = (d: string) =>
@@ -203,6 +204,7 @@ export function IssuePage() {
                 placeholder="Adicione uma descrição (Markdown)…"
                 value={description}
                 onChange={setDescription}
+                onImport={(text) => setDescription((d) => appendText(d, text))}
               />
               {update.error && <p className="text-sm text-red-400">{update.error.message}</p>}
               <div className="flex items-center justify-end gap-2">
@@ -415,6 +417,7 @@ export function IssuePage() {
               placeholder="Escreva um comentário… (Ctrl+Enter envia)"
               value={comment}
               onChange={setComment}
+              onImport={(text) => setComment((c) => appendText(c, text))}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && comment.trim()) addComment.mutate();
               }}

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { api, PRIORITIES, type Issue, type Project } from "../api";
 import { useProject, useProjects, useUsers } from "../hooks";
+import { appendText, splitTitle } from "../mdImport";
 import { MarkdownEditor } from "./MarkdownEditor";
 
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
@@ -169,6 +170,14 @@ export function NewIssueModal({
           placeholder="Descrição (Markdown)"
           value={description}
           onChange={setDescription}
+          onImport={(text) => {
+            // criar issue a partir de um .md: o primeiro "# Título" vira o título
+            const { title: h1, body } = splitTitle(text);
+            if (h1 && !title.trim()) {
+              setTitle(h1);
+              setDescription((d) => appendText(d, body));
+            } else setDescription((d) => appendText(d, text));
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && title) create.mutate();
           }}

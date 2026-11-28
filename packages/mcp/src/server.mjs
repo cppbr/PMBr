@@ -284,7 +284,11 @@ export function buildServer(api, { webUrl }) {
   );
 
   const issueFields = {
-    description: z.string().optional().describe("Markdown"),
+    description: z
+      .string()
+      .max(100_000)
+      .optional()
+      .describe("Markdown (GFM). Para importar um arquivo .md, leia o arquivo e passe o texto aqui — o PMBr guarda só o texto."),
     status: z.string().optional().describe('Nome do status, ex.: "Todo"'),
     priority: priorityInput.optional(),
     assignee: z.string().nullable().optional().describe('"me", e-mail, ou null para remover'),

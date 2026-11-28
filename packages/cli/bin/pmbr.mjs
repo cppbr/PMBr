@@ -67,6 +67,32 @@ function printIssues(issues) {
   }
 }
 
+// --from-file nota.md: só o texto vai para a API (o arquivo não é enviado nem guardado)
+const MAX_MD_BYTES = 200 * 1024;
+function readMarkdown(path) {
+  let buf;
+  try {
+    buf = readFileSync(path);
+  } catch (e) {
+    die(`não consegui ler ${path}: ${e.message}`);
+  }
+  if (buf.length > MAX_MD_BYTES) die(`arquivo grande demais (máx. ${MAX_MD_BYTES / 1024} KB)`);
+  let text;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(buf);
+  } catch {
+    die("o arquivo não é texto UTF-8");
+  }
+  if (text.includes("\0")) die("o arquivo não é texto");
+  return text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+}
+
+/** Primeiro "# Título" (no início do arquivo) vira título; o resto, a descrição. */
+function splitTitle(md) {
+  const m = /^\s*#[ \t]+(.+?)[ \t#]*(?:\n|$)/.exec(md);
+  return m ? { title: m[1].trim(), body: md.slice(m[0].length).trim() } : { title: null, body: md.trim() };
+}
+
 function issueBody(v) {
   const b = {};
   if (v.title) b.title = v.title;
@@ -133,6 +159,8 @@ Ciclos (sprints):
   pmbr issue show <PMB-1>
   pmbr issue create --project KEY --title "..." [--description] [--status] [--priority] [--assignee] [--labels a,b] [--due AAAA-MM-DD]
   pmbr issue update <PMB-1> [--title] [--description] [--status] [--priority] [--assignee] [--labels a,b] [--due]
+  --from-file nota.md   (issue create/update, comment) usa o texto do .md como descrição/comentário;
+                        no create sem --title, o primeiro "# Título" vira o título
   pmbr issue delete <PMB-1>
   pmbr comment <PMB-1> "texto"
 
@@ -151,6 +179,7 @@ const { values: v, positionals: pos } = parseArgs({
     project: { type: "string", short: "p" },
     title: { type: "string", short: "t" },
     description: { type: "string", short: "d" },
+    "from-file": { type: "string", short: "f" },
     status: { type: "string", short: "s" },
     priority: { type: "string" },
     assignee: { type: "string", short: "a" },
@@ -297,11 +326,17 @@ switch (cmd) {
   }
   case "issue": {
     if (sub === "create") {
-      if (!v.project || !v.title) die('use: pmbr issue create --project KEY --title "..."');
+      if (v["from-file"]) {
+        const md = readMarkdown(v["from-file"]);
+        if (v.title) v.description = md.trim();
+        else ({ title: v.title, body: v.description } = splitTitle(md));
+      }
+      if (!v.project || !v.title) die('use: pmbr issue create --project KEY --title "..." (ou --from-file nota.md com "# Título")');
       const { issue } = await api("POST", "/api/issues", { project: v.project, ...issueBody(v) });
       out(issue, (i) => console.log(`criada: ${i.identifier} — ${i.title}`));
     } else if (sub === "update") {
       const id = rest[0] ?? die("informe o identificador, ex.: PMB-1");
+      if (v["from-file"]) v.description = readMarkdown(v["from-file"]).trim();
       const body = issueBody(v);
       if (!Object.keys(body).length) die("nada para atualizar");
       const { issue } = await api("PATCH", `/api/issues/${id}`, body);
@@ -332,8 +367,8 @@ switch (cmd) {
     break;
   }
   case "comment": {
-    const id = sub ?? die('use: pmbr comment <PMB-1> "texto"');
-    const body = rest.join(" ") || die("texto vazio");
+    const id = sub ?? die('use: pmbr comment <PMB-1> "texto"  (ou --from-file nota.md)');
+    const body = (v["from-file"] ? readMarkdown(v["from-file"]).trim() : rest.join(" ")) || die("texto vazio");
     const { comment } = await api("POST", `/api/issues/${id}/comments`, { body });
     out(comment, () => console.log(`comentário adicionado em ${id}`));
     break;

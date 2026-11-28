@@ -191,6 +191,7 @@ Lists accept `a,b` or repeated parameters.
 | `npm run mcp:test` | end-to-end MCP test (stdio + HTTP, both languages) |
 | `npm run i18n:check -w @pmbr/web` | report UI texts missing a translation |
 | `npm run ai:add -- <slug> "<Name>"` | create a user + token profile for an AI |
+| `powershell -File scripts/install-service.ps1` | Windows: keep PMBr always running (scheduled task at logon + watchdog; `-Uninstall` removes it) |
 
 Conventions for contributors (and coding agents) are in [`AGENTS.md`](AGENTS.md) and [`CLAUDE.md`](CLAUDE.md).
 

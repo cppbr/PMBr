@@ -12,7 +12,7 @@ Requirements: **Node.js 22+**, **npm 11+**, **Docker** (for PostgreSQL).
 
 ```bash
 git clone <repo-url> PMBr && cd PMBr
-cp .env.example .env          # Windows: copy .env.example .env
+cp .env.example .env && cp .env.example apps/api/.env   # Windows: Copy-Item (same files)
 npm install
 npm run setup                 # starts Postgres (container pmbr-db, port 5433), migrates and seeds
 npm run dev                   # API :4000, web :5173, MCP over HTTP :4100

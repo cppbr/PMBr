@@ -1,150 +1,205 @@
 # PMBr
 
-Gerenciador de projetos web inspirado no Linear: vários projetos, issues com identificador (`PMB-12`), status, prioridade, responsável, labels, prazo, comentários e histórico. Tem visão em lista e em quadro kanban com arrastar e soltar.
+**A Linear-style project manager built to be shared by people and AI agents.**
 
-## Stack
+PMBr gives your team — humans and AIs like Claude, GPT/Codex, Gemini and Copilot — one place to track work: projects, issues, cycles, saved views and a real-time activity stream. Every AI gets its own user and talks to PMBr through **MCP**, the CLI or the REST API, so the history shows exactly who did what ("Gemini moved ATL-3 to Done").
 
-| Camada | Tecnologia |
+![Issue list](docs/images/list.png)
+
+## Why PMBr
+
+- **AI-native.** A built-in [MCP server](packages/mcp/README.md) (stdio and HTTP) with 18 tools, one identity per AI, and an [agent guide](AGENTS.md) that tells coding agents how to pick up, work on and close issues.
+- **Fast, keyboard-first UI.** Command palette (`Ctrl+K`), single-key shortcuts, list and kanban board with drag and drop.
+- **Real time.** Changes made anywhere — web, CLI, MCP — show up instantly for everyone.
+- **Markdown everywhere.** GitHub-flavored Markdown in descriptions and comments, sanitized, with syntax highlighting; import `.md` files.
+- **Cycles (sprints)** with progress and one-click rollover of unfinished work.
+- **English and Portuguese** UI, CLI and MCP.
+- **Self-hosted and small.** Node + PostgreSQL; no external services.
+
+## Screenshots
+
+| Board | Issue |
 |---|---|
-| Banco | PostgreSQL 18 (container Docker `pmbr-db`, porta **5433**) |
-| API | Node 24 · Fastify 5 · Prisma 6 · Zod — `apps/api` (porta **4000**) |
-| Web | React 19 · Vite · Tailwind 4 · TanStack Query — `apps/web` (porta **5173**) |
-| CLI | `pmbr`, sem dependências — `packages/cli` |
-| MCP | servidor para IAs (Claude, GPT/Codex, Gemini, Copilot…) — `packages/mcp` (stdio, ou HTTP na porta **4100**) |
+| ![Board](docs/images/board.png) | ![Issue page](docs/images/issue.png) |
+| **Command palette** | **Cycles** |
+| ![Command palette](docs/images/palette.png) | ![Cycles](docs/images/cycles.png) |
 
-## Primeira execução
+<p align="center">
+  <img src="docs/images/mobile-list.png" alt="Issue list on a phone" width="260" />
+  &nbsp;&nbsp;
+  <img src="docs/images/mobile-issue.png" alt="Issue page on a phone" width="260" />
+</p>
 
-```powershell
+## Quick start
+
+Requirements: **Node.js 22+**, **npm 11+** and **Docker** (for PostgreSQL).
+
+```bash
+git clone <repo-url> PMBr && cd PMBr
+cp .env.example .env && cp .env.example apps/api/.env
+# Windows (PowerShell): Copy-Item .env.example .env; Copy-Item .env.example apps/api/.env
 npm install
-Copy-Item .env.example .env; Copy-Item .env.example apps/api/.env
-npm run setup      # sobe o Postgres, roda as migrations e o seed
-npm run dev        # API + Web
+npm run setup                   # starts Postgres, runs migrations and seeds an admin user
+npm run dev                     # API :4000 · web :5173 · MCP over HTTP :4100
 ```
 
-Abra http://localhost:5173 e entre com o admin do seed (`SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` no `.env`). **Troque a senha** em Configurações.
+Open http://localhost:5173 and sign in with the seed admin from `.env` (`SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`). **Change the password** in Settings.
 
-## Scripts
+Then connect an AI:
 
-| Comando | O que faz |
+```bash
+npm run ai:add -- gemini "Gemini"   # creates gemini@pmbr.local + an API token in ~/.pmbr.json
+npm run mcp:test                    # end-to-end test of the MCP server (stdio and HTTP)
+```
+
+Claude Code (`.mcp.json`), Gemini CLI (`.gemini/settings.json`) and VS Code/Copilot (`.vscode/mcp.json`) are preconfigured in this repo. Codex, Claude Desktop, Cursor, ChatGPT and API setups are in the [MCP guide](packages/mcp/README.md); the [agent guide](AGENTS.md) covers install, configure and use for AI agents.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Clients
+    W[Web app<br/>React · Vite · Tailwind]
+    C[CLI<br/>pmbr]
+    M[MCP server<br/>stdio / HTTP]
+  end
+  AI[AI agents<br/>Claude · Codex · Gemini · Copilot] --> M
+  W -- REST + SSE --> A
+  C -- REST --> A
+  M -- REST --> A
+  A[API<br/>Fastify · Prisma · Zod] --> DB[(PostgreSQL)]
+  A -- "real-time events (SSE)" --> W
+```
+
+| Package | Stack | Port |
+|---|---|---|
+| [`apps/api`](apps/api) | Node · Fastify 5 · Prisma 6 · Zod | 4000 |
+| [`apps/web`](apps/web) | React 19 · Vite · Tailwind 4 · TanStack Query | 5173 (proxies `/api`) |
+| [`packages/cli`](packages/cli/README.md) | `pmbr`, no dependencies | — |
+| [`packages/mcp`](packages/mcp/README.md) | MCP TypeScript SDK, plain JS | stdio, or HTTP 4100 |
+| PostgreSQL | Docker container `pmbr-db` | 5433 |
+
+Every client uses the same REST API and token auth (`Authorization: Bearer <token>`). Sessions and API tokens are stored hashed.
+
+## Features
+
+### Issues
+Identifiers like `ATL-12`, status, priority (Linear-style: urgent → low), assignee, labels, due date, cycle, Markdown description, comments and a full change history. Edit title and description with the **Edit** button (or `E`); create an issue straight from a `.md` file — its first `# Heading` becomes the title.
+
+### Lists, board, filters and views
+Filters combine with **OR inside a field** and **AND across fields**: status, priority, assignee (`me`, `none`, e-mail), label, due date (`overdue`, next 7 days, none, any), cycle and full-text search (title, description and comments). Filters live in the URL, so links are shareable. Save any filter set as a **view**: a tab in the project, or a global view in the sidebar — visible to everyone, including AIs.
+
+### Cycles (sprints)
+Numbered, non-overlapping periods per project. Status (upcoming / current / completed) is derived from today's date; progress ignores canceled issues. When a cycle ends, **move unfinished issues to the next cycle** (created automatically if needed).
+
+### Real time
+Every write becomes a Server-Sent Event on `GET /api/events`, whatever the source. The web app refetches what changed and shows a toast when someone else — person or AI — changes something.
+
+### Languages
+English and Portuguese (Brazil). The web app follows the browser language or the choice saved in **Settings**; the CLI and MCP default to English (`--lang pt-BR` for Portuguese); API errors follow `Accept-Language`.
+
+## Keyboard shortcuts
+
+`Ctrl+K` (`⌘K` on macOS) opens the command palette: navigate, create, search issues and act on the focused issue. `?` lists every shortcut.
+
+| Shortcut | Action |
 |---|---|
-| `npm run dev` | API (watch) + Web |
-| `npm run db:up` / `db:down` | sobe / derruba o Postgres |
-| `npm run db:migrate` | cria/aplica migration após mudar `apps/api/prisma/schema.prisma` |
-| `npm run db:seed` | dados iniciais (idempotente) |
-| `npm run db:studio` | Prisma Studio (navegador de dados) |
-| `npm run typecheck` | checagem de tipos de API e Web |
-| `npm run token -w @pmbr/api -- <email> "<nome>"` | gera um token de API direto no banco |
+| `C` | New issue |
+| `/` | Search the list |
+| `G` `I` · `G` `A` · `G` `S` | My issues · All issues · Settings |
+| `J` / `K` (or ↓ / ↑), `Enter` | Select and open an issue in the list or board |
+| `B` | Toggle list / board |
+| `S` `P` `A` `I` | Status, priority, assignee, assign to me (open or selected issue) |
+| `E` | Edit title and description (issue page) |
+| `Esc` | Clear selection / back to the list |
 
 ## CLI
 
-```powershell
-npm run pmbr -- login --token <token>        # salva em ~/.pmbr.json
-npm run pmbr -- projects
-npm run pmbr -- issues -p PMB --open
-npm run pmbr -- issue create -p PMB -t "Título" --priority high --assignee me --labels bug
-npm run pmbr -- issue update PMB-3 --status "In Progress"
-npm run pmbr -- comment PMB-3 "texto"
+```bash
+npm run pmbr -- login --token <token>          # saves to ~/.pmbr.json
+npm run pmbr -- issues -p ATL --open
+npm run pmbr -- issue create -p ATL -t "Fix login" --priority high --assignee me --labels bug
+npm run pmbr -- issue create -p ATL --from-file note.md
+npm run pmbr -- issue update ATL-3 --status "In Progress"
+npm run pmbr -- cycles -p ATL
 npm run pmbr -- --help
 ```
 
-Tokens também podem ser gerados na interface, em **Configurações → Tokens de API**.
+See the [CLI README](packages/cli/README.md). API tokens can also be created in the web app under **Settings → API tokens**.
 
-## IAs via MCP
+## REST API
 
-```powershell
-npm run ai:add -- gemini "Gemini"     # cria usuário + token + perfil para uma IA
-npm run mcp:test                      # testa o servidor MCP (stdio e HTTP)
-```
+Authentication: `Authorization: Bearer <token>`. Errors are `{ error, code }`; `error` is translated by `Accept-Language`, `code` is stable.
 
-Claude Code (`.mcp.json`), Gemini CLI (`.gemini/settings.json`) e VS Code/Copilot (`.vscode/mcp.json`) já vêm configurados no projeto. Instruções para ChatGPT, Codex, Claude Desktop, Cursor e APIs estão em [packages/mcp/README.md](packages/mcp/README.md).
-
-## API REST
-
-Autenticação: `Authorization: Bearer <token>`.
-
-| Método | Rota |
+| Method | Route |
 |---|---|
 | POST | `/api/auth/register`, `/api/auth/login`, `/api/auth/logout` |
-| GET/PATCH | `/api/auth/me` |
+| GET / PATCH | `/api/auth/me` — PATCH `{ name?, password?, locale? }` |
 | GET | `/api/users` |
-| GET/POST/DELETE | `/api/tokens`, `/api/tokens/:id` |
-| GET/POST | `/api/projects` |
-| GET/PATCH/DELETE | `/api/projects/:key` |
-| POST/DELETE | `/api/projects/:key/labels`, `/api/projects/:key/labels/:id` |
-| GET | `/api/issues` — filtros abaixo |
-| POST | `/api/issues` — `{ project, title, description?, status?\|statusId?, priority?, assignee?\|assigneeId?, labels?: string[], dueDate? }` |
-| GET/PATCH/DELETE | `/api/issues/:identifier` (ex.: `PMB-12`) |
-| GET/POST | `/api/issues/:identifier/comments` |
+| GET / POST / DELETE | `/api/tokens`, `/api/tokens/:id` |
+| GET / POST | `/api/projects` |
+| GET / PATCH / DELETE | `/api/projects/:key` |
+| POST / DELETE | `/api/projects/:key/labels`, `/api/projects/:key/labels/:id` |
+| GET | `/api/issues` — filters below |
+| POST | `/api/issues` — `{ project, title, description?, status? \| statusId?, priority?, assignee? \| assigneeId?, labels?, dueDate?, cycle? }` |
+| GET / PATCH / DELETE | `/api/issues/:identifier` (e.g. `ATL-12`) |
+| GET / POST | `/api/issues/:identifier/comments` |
 | GET | `/api/issues/:identifier/activity` |
-| GET/POST | `/api/views?project=KEY\|scope=global` — `{ name, project?: KEY\|null, filters }` |
-| GET/PATCH/DELETE | `/api/views/:id` |
-| GET | `/api/statuses`, `/api/labels` — opções distintas entre todos os projetos |
-| GET | `/api/events` — stream SSE de mudanças (tempo real) |
-| GET/POST | `/api/projects/:key/cycles` — POST `{ name?, startsAt?, endsAt?, weeks? }` |
-| GET/PATCH/DELETE | `/api/cycles/:id` |
-| POST | `/api/cycles/:id/rollover` — move as issues não concluídas para o próximo ciclo |
+| GET / POST | `/api/views?project=KEY \| scope=global` — `{ name, project?, filters }` |
+| GET / PATCH / DELETE | `/api/views/:id` |
+| GET | `/api/statuses`, `/api/labels` — distinct options across projects |
+| GET | `/api/events` — real-time SSE stream |
+| GET / POST | `/api/projects/:key/cycles` — POST `{ name?, startsAt?, endsAt?, weeks? }` |
+| GET / PATCH / DELETE | `/api/cycles/:id` |
+| POST | `/api/cycles/:id/rollover` — move unfinished issues to the next cycle |
 
-Prioridade segue o Linear: `0` sem prioridade, `1` urgente, `2` alta, `3` média, `4` baixa.
+Priority: `0` none, `1` urgent, `2` high, `3` medium, `4` low.
 
-### Filtros de `GET /api/issues`
+### `GET /api/issues` filters
 
-Listas aceitam `a,b` ou parâmetros repetidos. Valores dentro do mesmo campo se combinam com **OU**; campos diferentes se combinam com **E**.
+Lists accept `a,b` or repeated parameters.
 
-| Parâmetro | Valores |
+| Parameter | Values |
 |---|---|
-| `project` | chave |
-| `q` | busca em título, descrição e comentários; aceita `PMB-12` ou só `12` |
-| `status` / `statusType` | nomes / `backlog,unstarted,started,completed,canceled` |
+| `project` | project key |
+| `q` | search in title, description and comments; accepts `ATL-12` or `12` |
+| `status` / `statusType` | names / `backlog,unstarted,started,completed,canceled` |
 | `priority` | `0`–`4` |
 | `assignee` | `me`, `none`, e-mails |
-| `label` | nomes (basta ter uma) |
-| `due` | `overdue` (atrasadas e não concluídas), `week` (próximos 7 dias), `none`, `any` |
-| `hideDone` | `true` oculta concluídas/canceladas |
-| `sort` | `manual` (padrão), `priority` (sem prioridade por último), `updated`, `created`, `due`, `title` |
-| `cycle` | `current`, `upcoming`, `none`, número do ciclo (com `project`) ou id |
-| `view` | id ou nome de visão salva; filtros explícitos sobrescrevem os da visão |
+| `label` | names (any of them) |
+| `due` | `overdue`, `week` (next 7 days), `none`, `any` |
+| `cycle` | `current`, `upcoming`, `none`, cycle number (with `project`) or id |
+| `hideDone` | `true` hides completed and canceled issues |
+| `sort` | `manual` (default), `priority`, `updated`, `created`, `due`, `title` |
+| `view` | saved view id or name; explicit filters override the view's |
+| `limit` | max results |
 
-Na web, os filtros ficam na URL, então o link compartilhado abre a mesma lista.
+### Real-time events
 
-## Ciclos (sprints)
+`GET /api/events` streams `{ resource: "issues" | "comments" | "projects" | "views" | "cycles", action: "created" | "updated" | "deleted", identifier?, project?, actor: { id, name }, at }`. The server pings every 10 s; clients reconnect after 25 s of silence. Browsers read it with `fetch` (not `EventSource`) so the `Authorization` header is sent.
 
-Cada projeto tem ciclos numerados, com início e fim (dias inclusivos), que **não podem se sobrepor**. O status (próximo, atual, concluído) é calculado pela data de hoje, no fuso do servidor (`TZ`). Na web:
-- o chip de ciclo no cabeçalho do projeto mostra o ciclo atual e o progresso, e leva à página de ciclos;
-- a página de ciclos tem progresso, "Ver issues" e **"Mover pendentes para o próximo"**, que cria o próximo ciclo se ele não existir;
-- a página da issue tem o campo **Ciclo**;
-- a paleta tem **"Mover para ciclo…"**.
+## Development
 
-Issues aceitam `cycle` ao criar e atualizar: id, número, `current`, `upcoming` ou `null`. O progresso não conta issues canceladas.
-
-```powershell
-npm run pmbr -- cycle create -p PMB --weeks 2
-npm run pmbr -- issue update PMB-4 --cycle current
-npm run pmbr -- cycles -p PMB
-npm run pmbr -- cycle rollover -p PMB current
-```
-
-## Tempo real
-
-Toda escrita na API vira um evento em `GET /api/events` (Server-Sent Events), não importa de onde venha: web, CLI ou IAs via MCP. A web se mantém atualizada sozinha e avisa quando outra pessoa ou IA muda algo ("GPT atualizou PMB-6"). O indicador no rodapé da barra lateral mostra o estado: **ao vivo**, conectando ou offline.
-
-Formato do evento: `{ resource: "issues"|"comments"|"projects"|"views"|"cycles", action: "created"|"updated"|"deleted", identifier?, project?, actor: { id, name }, at }`.
-
-O servidor envia um *ping* a cada 10s. Se o cliente ficar 25s sem receber nada, ele considera a conexão morta e reconecta, o que cobre proxies e hibernação.
-
-## Teclado
-
-`Ctrl+K` (⌘K no Mac) abre a **paleta de comandos**: navegar, criar, buscar issues e agir sobre a issue em foco. `?` mostra todos os atalhos.
-
-| Atalho | Ação |
+| Command | What it does |
 |---|---|
-| `C` | nova issue |
-| `/` | buscar na lista |
-| `G` `I` / `G` `A` / `G` `S` | minhas issues / todas as issues / configurações |
-| `J` `K` (ou ↑ ↓), `Enter` | selecionar e abrir issue na lista ou no quadro |
-| `B` | alternar lista e quadro |
-| `S` `P` `A` `I` | status, prioridade, responsável, atribuir a mim (na issue aberta ou selecionada) |
-| `Esc` | limpar seleção / voltar da issue para a lista |
+| `npm run dev` | API (watch) + web + MCP over HTTP |
+| `npm run db:up` / `db:down` | start / stop PostgreSQL |
+| `npm run db:migrate -- --name <name>` | create and apply a migration after editing `apps/api/prisma/schema.prisma` |
+| `npm run db:seed` | seed data (idempotent) |
+| `npm run db:studio` | Prisma Studio |
+| `npm run typecheck` | type-check API and web |
+| `npm run mcp:test` | end-to-end MCP test (stdio + HTTP, both languages) |
+| `npm run i18n:check -w @pmbr/web` | report UI texts missing a translation |
+| `npm run ai:add -- <slug> "<Name>"` | create a user + token profile for an AI |
 
-## Roadmap
+Conventions for contributors (and coding agents) are in [`AGENTS.md`](AGENTS.md) and [`CLAUDE.md`](CLAUDE.md).
 
-O roadmap fica no próprio projeto `PMB`, dentro do PMBr (`npm run pmbr -- issues -p PMB --open`).
+## Contributing
+
+1. Pick or open an issue — PMBr's own roadmap is the **PMB** project inside PMBr.
+2. One issue per commit (`feat: … (PMB-12)`), `npm run typecheck` green, `npm run mcp:test` when touching the API or MCP, and UI changes checked at phone and desktop widths.
+3. New UI text goes through `t("…")` with a Portuguese translation in `apps/web/src/i18n/pt-BR.ts`.
+
+## License
+
+No license has been chosen yet. Until one is added, all rights are reserved by the author.

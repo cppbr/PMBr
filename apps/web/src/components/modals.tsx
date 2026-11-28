@@ -1,0 +1,190 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router";
+import { api, PRIORITIES, type Issue, type Project } from "../api";
+import { useProject, useUsers } from "../hooks";
+
+export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 pt-[12vh]" onMouseDown={onClose}>
+      <div
+        className="w-full max-w-xl rounded-xl border border-line bg-panel p-5 shadow-2xl"
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        <h2 className="mb-4 text-base font-semibold">{title}</h2>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function NewProjectModal({ onClose }: { onClose: () => void }) {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const [name, setName] = useState("");
+  const [key, setKey] = useState("");
+  const [keyTouched, setKeyTouched] = useState(false);
+  const [color, setColor] = useState("#6366f1");
+  const [description, setDescription] = useState("");
+
+  const autoKey = name
+    .normalize("NFD")
+    .replace(/[^A-Za-z0-9 ]/g, "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w, _i, arr) => (arr.length === 1 ? w.slice(0, 3) : w[0]))
+    .join("")
+    .toUpperCase()
+    .slice(0, 5);
+
+  const create = useMutation({
+    mutationFn: () =>
+      api<{ project: Project }>("/api/projects", {
+        method: "POST",
+        body: { name, key: keyTouched ? key : autoKey, color, description },
+      }),
+    onSuccess: ({ project }) => {
+      qc.invalidateQueries({ queryKey: ["projects"] });
+      onClose();
+      navigate(`/p/${project.key}`);
+    },
+  });
+
+  return (
+    <Modal title="Novo projeto" onClose={onClose}>
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          create.mutate();
+        }}
+      >
+        <input className="input" autoFocus placeholder="Nome do projeto" value={name} onChange={(e) => setName(e.target.value)} />
+        <div className="flex gap-3">
+          <input
+            className="input font-mono uppercase"
+            placeholder="Chave (ex.: PMB)"
+            value={keyTouched ? key : autoKey}
+            onChange={(e) => {
+              setKeyTouched(true);
+              setKey(e.target.value.toUpperCase());
+            }}
+          />
+          <input type="color" className="h-9 w-12 cursor-pointer rounded-md border border-line bg-panel-2" value={color} onChange={(e) => setColor(e.target.value)} />
+        </div>
+        <textarea className="input min-h-20" placeholder="Descrição (opcional)" value={description} onChange={(e) => setDescription(e.target.value)} />
+        {create.error && <p className="text-sm text-red-400">{create.error.message}</p>}
+        <div className="flex justify-end gap-2">
+          <button type="button" className="btn btn-ghost" onClick={onClose}>
+            Cancelar
+          </button>
+          <button className="btn btn-primary" disabled={!name || create.isPending}>
+            Criar projeto
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+export function NewIssueModal({
+  projectKey,
+  defaultStatusId,
+  onClose,
+}: {
+  projectKey: string;
+  defaultStatusId?: string;
+  onClose: () => void;
+}) {
+  const qc = useQueryClient();
+  const { data: project } = useProject(projectKey);
+  const { data: users } = useUsers();
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [statusId, setStatusId] = useState(defaultStatusId ?? "");
+  const [priority, setPriority] = useState(0);
+  const [assigneeId, setAssigneeId] = useState("");
+
+  const create = useMutation({
+    mutationFn: () =>
+      api<{ issue: Issue }>("/api/issues", {
+        method: "POST",
+        body: {
+          project: projectKey,
+          title,
+          description,
+          priority,
+          ...(statusId ? { statusId } : {}),
+          assigneeId: assigneeId || null,
+        },
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["issues"] });
+      qc.invalidateQueries({ queryKey: ["projects"] });
+      onClose();
+    },
+  });
+
+  return (
+    <Modal title={`Nova issue · ${projectKey}`} onClose={onClose}>
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          create.mutate();
+        }}
+      >
+        <input className="input text-base" autoFocus placeholder="Título" value={title} onChange={(e) => setTitle(e.target.value)} />
+        <textarea
+          className="input min-h-28"
+          placeholder="Descrição (markdown)"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && title) create.mutate();
+          }}
+        />
+        <div className="grid grid-cols-3 gap-2">
+          <select className="input" value={statusId} onChange={(e) => setStatusId(e.target.value)}>
+            <option value="">Status padrão (Todo)</option>
+            {project?.statuses?.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+          <select className="input" value={priority} onChange={(e) => setPriority(Number(e.target.value))}>
+            {PRIORITIES.map((p) => (
+              <option key={p.value} value={p.value}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+          <select className="input" value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)}>
+            <option value="">Sem responsável</option>
+            {users?.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        {create.error && <p className="text-sm text-red-400">{create.error.message}</p>}
+        <div className="flex items-center justify-end gap-2">
+          <span className="mr-auto text-xs text-muted">Ctrl+Enter para criar</span>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>
+            Cancelar
+          </button>
+          <button className="btn btn-primary" disabled={!title || create.isPending}>
+            Criar issue
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

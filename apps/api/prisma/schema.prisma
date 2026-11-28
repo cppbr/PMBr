@@ -1,0 +1,145 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime   @default(now())
+  tokens       ApiToken[]
+  assigned     Issue[]    @relation("assignee")
+  created      Issue[]    @relation("creator")
+  comments     Comment[]
+  activities   Activity[]
+}
+
+enum TokenKind {
+  session
+  api
+}
+
+model ApiToken {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  kind       TokenKind
+  tokenHash  String    @unique
+  prefix     String
+  lastUsedAt DateTime?
+  expiresAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model Project {
+  id           String    @id @default(cuid())
+  key          String    @unique
+  name         String
+  description  String    @default("")
+  color        String    @default("#6366f1")
+  issueCounter Int       @default(0)
+  archivedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  statuses     Status[]
+  labels       Label[]
+  issues       Issue[]
+}
+
+enum StatusType {
+  backlog
+  unstarted
+  started
+  completed
+  canceled
+}
+
+model Status {
+  id        String     @id @default(cuid())
+  projectId String
+  project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name      String
+  type      StatusType
+  color     String
+  position  Int
+  issues    Issue[]
+
+  @@unique([projectId, name])
+}
+
+model Label {
+  id        String  @id @default(cuid())
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name      String
+  color     String  @default("#94a3b8")
+  issues    Issue[]
+
+  @@unique([projectId, name])
+}
+
+/// priority: 0 = sem prioridade, 1 = urgente, 2 = alta, 3 = média, 4 = baixa (igual ao Linear)
+model Issue {
+  id          String     @id @default(cuid())
+  projectId   String
+  project     Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  number      Int
+  title       String
+  description String     @default("")
+  statusId    String
+  status      Status     @relation(fields: [statusId], references: [id])
+  priority    Int        @default(0)
+  assigneeId  String?
+  assignee    User?      @relation("assignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  creatorId   String
+  creator     User       @relation("creator", fields: [creatorId], references: [id])
+  dueDate     DateTime?
+  sortOrder   Float      @default(0)
+  completedAt DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  labels      Label[]
+  comments    Comment[]
+  activities  Activity[]
+
+  @@unique([projectId, number])
+  @@index([projectId, statusId])
+  @@index([assigneeId])
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  issueId   String
+  issue     Issue    @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id])
+  body      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([issueId])
+}
+
+model Activity {
+  id        String   @id @default(cuid())
+  issueId   String
+  issue     Issue    @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  actorId   String
+  actor     User     @relation(fields: [actorId], references: [id])
+  action    String
+  field     String?
+  fromValue String?
+  toValue   String?
+  createdAt DateTime @default(now())
+
+  @@index([issueId])
+}

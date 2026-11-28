@@ -1,0 +1,74 @@
+# PMBr
+
+Gerenciador de projetos web inspirado no Linear: vários projetos, issues com identificador (`PMB-12`), status, prioridade, responsável, labels, prazo, comentários e histórico. Tem visão em lista e em quadro kanban com arrastar e soltar.
+
+## Stack
+
+| Camada | Tecnologia |
+|---|---|
+| Banco | PostgreSQL 18 (container Docker `pmbr-db`, porta **5433**) |
+| API | Node 24 · Fastify 5 · Prisma 6 · Zod — `apps/api` (porta **4000**) |
+| Web | React 19 · Vite · Tailwind 4 · TanStack Query — `apps/web` (porta **5173**) |
+| CLI | `pmbr`, sem dependências — `packages/cli` |
+
+## Primeira execução
+
+```powershell
+npm install
+Copy-Item .env.example .env; Copy-Item .env.example apps/api/.env
+npm run setup      # sobe o Postgres, roda as migrations e o seed
+npm run dev        # API + Web
+```
+
+Abra http://localhost:5173 e entre com o admin do seed (`SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` no `.env`). **Troque a senha** em Configurações.
+
+## Scripts
+
+| Comando | O que faz |
+|---|---|
+| `npm run dev` | API (watch) + Web |
+| `npm run db:up` / `db:down` | sobe / derruba o Postgres |
+| `npm run db:migrate` | cria/aplica migration após mudar `apps/api/prisma/schema.prisma` |
+| `npm run db:seed` | dados iniciais (idempotente) |
+| `npm run db:studio` | Prisma Studio (navegador de dados) |
+| `npm run typecheck` | checagem de tipos de API e Web |
+| `npm run token -w @pmbr/api -- <email> "<nome>"` | gera um token de API direto no banco |
+
+## CLI
+
+```powershell
+npm run pmbr -- login --token <token>        # salva em ~/.pmbr.json
+npm run pmbr -- projects
+npm run pmbr -- issues -p PMB --open
+npm run pmbr -- issue create -p PMB -t "Título" --priority high --assignee me --labels bug
+npm run pmbr -- issue update PMB-3 --status "In Progress"
+npm run pmbr -- comment PMB-3 "texto"
+npm run pmbr -- --help
+```
+
+Tokens também podem ser gerados na interface, em **Configurações → Tokens de API**.
+
+## API REST
+
+Autenticação: `Authorization: Bearer <token>`.
+
+| Método | Rota |
+|---|---|
+| POST | `/api/auth/register`, `/api/auth/login`, `/api/auth/logout` |
+| GET/PATCH | `/api/auth/me` |
+| GET | `/api/users` |
+| GET/POST/DELETE | `/api/tokens`, `/api/tokens/:id` |
+| GET/POST | `/api/projects` |
+| GET/PATCH/DELETE | `/api/projects/:key` |
+| POST/DELETE | `/api/projects/:key/labels`, `/api/projects/:key/labels/:id` |
+| GET | `/api/issues?project=&status=&statusType=&assignee=me\|none\|email&label=&priority=&q=` |
+| POST | `/api/issues` — `{ project, title, description?, status?\|statusId?, priority?, assignee?\|assigneeId?, labels?: string[], dueDate? }` |
+| GET/PATCH/DELETE | `/api/issues/:identifier` (ex.: `PMB-12`) |
+| GET/POST | `/api/issues/:identifier/comments` |
+| GET | `/api/issues/:identifier/activity` |
+
+Prioridade segue o Linear: `0` sem prioridade, `1` urgente, `2` alta, `3` média, `4` baixa.
+
+## Roadmap
+
+O próprio projeto `PMB` dentro do PMBr guarda o roadmap: filtros salvos, Ctrl+K, ciclos, servidor MCP e tempo real.

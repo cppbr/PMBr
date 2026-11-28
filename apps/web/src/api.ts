@@ -1,0 +1,99 @@
+export type User = { id: string; email: string; name: string };
+export type StatusType = "backlog" | "unstarted" | "started" | "completed" | "canceled";
+export type Status = { id: string; name: string; type: StatusType; color: string; position: number };
+export type Label = { id: string; name: string; color: string };
+export type Project = {
+  id: string;
+  key: string;
+  name: string;
+  description: string;
+  color: string;
+  issueCount?: number;
+  openIssueCount?: number;
+  statuses?: Status[];
+  labels?: Label[];
+};
+export type Issue = {
+  id: string;
+  identifier: string;
+  number: number;
+  title: string;
+  description: string;
+  priority: number;
+  sortOrder: number;
+  dueDate: string | null;
+  createdAt: string;
+  updatedAt: string;
+  status: Status;
+  statusId: string;
+  project: Pick<Project, "id" | "key" | "name" | "color">;
+  assignee: User | null;
+  creator: User;
+  labels: Label[];
+  commentCount: number;
+};
+export type Comment = { id: string; body: string; createdAt: string; author: User };
+export type Activity = {
+  id: string;
+  action: string;
+  field: string | null;
+  fromValue: string | null;
+  toValue: string | null;
+  createdAt: string;
+  actor: User;
+};
+
+const TOKEN_KEY = "pmbr.token";
+export const getToken = () => {
+  try {
+    return localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+};
+export const setToken = (t: string | null) => {
+  try {
+    if (t) localStorage.setItem(TOKEN_KEY, t);
+    else localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    /* ignore */
+  }
+};
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  const token = getToken();
+  const res = await fetch(path, {
+    method: init.method ?? "GET",
+    headers: {
+      ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    if (res.status === 401 && token) {
+      setToken(null);
+      window.location.href = "/login";
+    }
+    throw new ApiError(res.status, data.error ?? res.statusText);
+  }
+  return data as T;
+}
+
+export const PRIORITIES = [
+  { value: 0, label: "Sem prioridade" },
+  { value: 1, label: "Urgente" },
+  { value: 2, label: "Alta" },
+  { value: 3, label: "Média" },
+  { value: 4, label: "Baixa" },
+];

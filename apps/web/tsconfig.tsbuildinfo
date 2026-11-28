@@ -1,0 +1,1 @@
+{"root":["./src/api.ts","./src/auth.tsx","./src/hooks.ts","./src/main.tsx","./src/components/issueviews.tsx","./src/components/layout.tsx","./src/components/icons.tsx","./src/components/modals.tsx","./src/pages/issuepage.tsx","./src/pages/loginpage.tsx","./src/pages/myissuespage.tsx","./src/pages/projectpage.tsx","./src/pages/settingspage.tsx"],"version":"5.9.3"}

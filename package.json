@@ -1,0 +1,34 @@
+{
+  "name": "pmbr",
+  "private": true,
+  "version": "0.1.0",
+  "description": "PMBr — gerenciador de projetos inspirado no Linear",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "db:up": "docker compose up -d db",
+    "db:down": "docker compose down",
+    "db:migrate": "npm run migrate -w @pmbr/api",
+    "db:seed": "npm run seed -w @pmbr/api",
+    "db:studio": "npm run studio -w @pmbr/api",
+    "setup": "npm run db:up && npm run db:migrate && npm run db:seed",
+    "dev": "concurrently -n api,web -c blue,magenta \"npm run dev -w @pmbr/api\" \"npm run dev -w @pmbr/web\"",
+    "build": "npm run build -w @pmbr/api && npm run build -w @pmbr/web",
+    "typecheck": "npm run typecheck -w @pmbr/api && npm run typecheck -w @pmbr/web",
+    "pmbr": "node packages/cli/bin/pmbr.mjs"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "allowScripts": {
+    "prisma@6.19.3": true,
+    "@prisma/client@6.19.3": true,
+    "@prisma/engines@6.19.3": true,
+    "esbuild@0.28.2": true
+  }
+}

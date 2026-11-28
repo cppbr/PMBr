@@ -1,0 +1,10 @@
+{
+  "name": "@pmbr/cli",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "CLI do PMBr",
+  "bin": {
+    "pmbr": "bin/pmbr.mjs"
+  }
+}

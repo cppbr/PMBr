@@ -1,0 +1,179 @@
+import { useState } from "react";
+import { Link } from "react-router";
+import type { Issue, Status } from "../api";
+import { useUpdateIssue } from "../hooks";
+import { Avatar, PriorityIcon, StatusIcon } from "./icons";
+
+const fmtDate = (d: string) => new Date(d).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
+
+function LabelChips({ issue }: { issue: Issue }) {
+  return (
+    <>
+      {issue.labels.map((l) => (
+        <span key={l.id} className="chip">
+          <span className="h-2 w-2 rounded-full" style={{ background: l.color }} />
+          {l.name}
+        </span>
+      ))}
+    </>
+  );
+}
+
+export function IssueRow({ issue, showProject }: { issue: Issue; showProject?: boolean }) {
+  return (
+    <Link
+      to={`/issue/${issue.identifier}`}
+      className="flex items-center gap-3 border-b border-line/60 px-6 py-2 hover:bg-panel-2"
+    >
+      <PriorityIcon priority={issue.priority} />
+      <span className="w-16 shrink-0 font-mono text-xs text-muted">{issue.identifier}</span>
+      <StatusIcon status={issue.status} />
+      <span className="min-w-0 flex-1 truncate">{issue.title}</span>
+      {showProject && (
+        <span className="chip">
+          <span className="h-2 w-2 rounded-sm" style={{ background: issue.project.color }} />
+          {issue.project.name}
+        </span>
+      )}
+      <LabelChips issue={issue} />
+      {issue.dueDate && <span className="text-xs text-muted">{fmtDate(issue.dueDate)}</span>}
+      {issue.commentCount > 0 && <span className="text-xs text-muted">💬 {issue.commentCount}</span>}
+      <Avatar user={issue.assignee} />
+    </Link>
+  );
+}
+
+/** Lista agrupada por status (como no Linear). */
+export function IssueList({ issues, statuses, onAdd }: { issues: Issue[]; statuses: Status[]; onAdd: (statusId: string) => void }) {
+  return (
+    <div>
+      {statuses.map((s) => {
+        const group = issues.filter((i) => i.statusId === s.id);
+        if (!group.length) return null;
+        return (
+          <section key={s.id}>
+            <header className="flex items-center gap-2 bg-panel px-6 py-2 text-sm">
+              <StatusIcon status={s} />
+              <span className="font-medium">{s.name}</span>
+              <span className="text-muted">{group.length}</span>
+              <button className="ml-auto text-muted hover:text-fg" onClick={() => onAdd(s.id)} title="Nova issue">
+                +
+              </button>
+            </header>
+            {group.map((i) => (
+              <IssueRow key={i.id} issue={i} />
+            ))}
+          </section>
+        );
+      })}
+      {issues.length === 0 && <p className="px-6 py-10 text-center text-muted">Nenhuma issue encontrada.</p>}
+    </div>
+  );
+}
+
+/** Quadro kanban com arrastar e soltar (HTML5 DnD, sem dependências). */
+export function IssueBoard({ issues, statuses, onAdd }: { issues: Issue[]; statuses: Status[]; onAdd: (statusId: string) => void }) {
+  const update = useUpdateIssue();
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [over, setOver] = useState<{ statusId: string; index: number } | null>(null);
+
+  function drop(statusId: string, index: number) {
+    const issue = issues.find((i) => i.identifier === dragId);
+    setDragId(null);
+    setOver(null);
+    if (!issue) return;
+    const col = issues.filter((i) => i.statusId === statusId && i.id !== issue.id);
+    const before = col[index - 1]?.sortOrder;
+    const after = col[index]?.sortOrder;
+    const sortOrder =
+      before === undefined && after === undefined
+        ? 0
+        : before === undefined
+          ? after! - 1
+          : after === undefined
+            ? before + 1
+            : (before + after) / 2;
+    if (issue.statusId === statusId && issue.sortOrder === sortOrder) return;
+    update.mutate({
+      identifier: issue.identifier,
+      patch: { sortOrder, ...(issue.statusId !== statusId ? { statusId } : {}) },
+    });
+  }
+
+  return (
+    <div className="flex h-full gap-3 overflow-x-auto p-4">
+      {statuses.map((s) => {
+        const col = issues.filter((i) => i.statusId === s.id);
+        return (
+          <div
+            key={s.id}
+            className={`flex w-72 shrink-0 flex-col rounded-lg bg-panel ${over?.statusId === s.id ? "ring-1 ring-accent/60" : ""}`}
+            onDragOver={(e) => {
+              e.preventDefault();
+              if (over?.statusId !== s.id) setOver({ statusId: s.id, index: col.length });
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              drop(s.id, over?.statusId === s.id ? over.index : col.length);
+            }}
+          >
+            <header className="flex items-center gap-2 px-3 py-2.5 text-sm">
+              <StatusIcon status={s} />
+              <span className="font-medium">{s.name}</span>
+              <span className="text-muted">{col.length}</span>
+              <button className="ml-auto text-muted hover:text-fg" onClick={() => onAdd(s.id)} title="Nova issue">
+                +
+              </button>
+            </header>
+            <div className="flex min-h-16 flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2">
+              {col.map((i, idx) => (
+                <Link
+                  key={i.id}
+                  to={`/issue/${i.identifier}`}
+                  draggable
+                  onDragStart={(e) => {
+                    setDragId(i.identifier);
+                    e.dataTransfer.effectAllowed = "move";
+                  }}
+                  onDragEnd={() => {
+                    setDragId(null);
+                    setOver(null);
+                  }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const index = e.clientY < rect.top + rect.height / 2 ? idx : idx + 1;
+                    if (over?.statusId !== s.id || over.index !== index) setOver({ statusId: s.id, index });
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    // índice relativo à coluna sem o item arrastado
+                    const dragged = col.findIndex((c) => c.identifier === dragId);
+                    const target = over?.index ?? idx;
+                    drop(s.id, dragged !== -1 && dragged < target ? target - 1 : target);
+                  }}
+                  className={`block rounded-md border border-line bg-panel-2 p-3 hover:border-muted/50 ${
+                    dragId === i.identifier ? "opacity-40" : ""
+                  } ${over?.statusId === s.id && over.index === idx && dragId ? "border-t-accent" : ""}`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-xs text-muted">{i.identifier}</span>
+                    <Avatar user={i.assignee} size={18} />
+                  </div>
+                  <p className="mt-1.5 text-sm leading-snug">{i.title}</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <PriorityIcon priority={i.priority} />
+                    <LabelChips issue={i} />
+                    {i.dueDate && <span className="chip">{fmtDate(i.dueDate)}</span>}
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

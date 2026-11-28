@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { api, PRIORITIES, type Activity } from "../api";
-import { Avatar, PriorityIcon, StatusIcon } from "../components/icons";
+import { Avatar, PencilIcon, PriorityIcon, StatusIcon } from "../components/icons";
 import { CycleIcon, fmtRange } from "../components/cycles";
 import { Markdown } from "../components/Markdown";
 import { MarkdownEditor } from "../components/MarkdownEditor";
@@ -47,7 +47,7 @@ export function IssuePage() {
   const [description, setDescription] = useState("");
   const [labelInput, setLabelInput] = useState("");
   const [comment, setComment] = useState("");
-  const [editingDesc, setEditingDesc] = useState(false);
+  const [editing, setEditing] = useState(false);
   const titleRef = useRef<HTMLTextAreaElement>(null);
 
   // título quebra linha em telas estreitas: ajusta a altura ao conteúdo
@@ -61,11 +61,12 @@ export function IssuePage() {
     fit();
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
-  }, [title]);
+  }, [title, editing]);
 
   // S / P / A / I agem sobre esta issue; Esc volta para a lista do projeto
   useContextIssue(issue);
   useHotkeys([
+    { keys: "e", enabled: !!issue && !editing, handler: () => startEdit() },
     {
       keys: "escape",
       enabled: !!issue,
@@ -76,12 +77,52 @@ export function IssuePage() {
     },
   ]);
 
+  // fora do modo de edição, acompanha a issue (inclusive mudanças em tempo real);
+  // editando, o rascunho não é sobrescrito
   useEffect(() => {
-    if (issue) {
+    if (issue && !editing) {
       setTitle(issue.title);
       setDescription(issue.description);
     }
-  }, [issue?.id, issue?.updatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [issue?.id, issue?.updatedAt, editing]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // sai do modo de edição ao trocar de issue
+  useEffect(() => setEditing(false), [identifier]);
+
+  const startEdit = () => {
+    if (!issue) return;
+    setTitle(issue.title);
+    setDescription(issue.description);
+    setEditing(true);
+    requestAnimationFrame(() => titleRef.current?.focus());
+  };
+  const dirty = !!issue && (title.trim() !== issue.title || description !== issue.description);
+  const cancelEdit = () => {
+    if (dirty && !confirm("Descartar as alterações?")) return;
+    setEditing(false);
+  };
+  const saveEdit = () => {
+    if (!issue || !title.trim()) return;
+    if (!dirty) return setEditing(false);
+    update.mutate(
+      {
+        identifier,
+        patch: {
+          ...(title.trim() !== issue.title ? { title: title.trim() } : {}),
+          ...(description !== issue.description ? { description } : {}),
+        },
+      },
+      { onSuccess: () => setEditing(false) },
+    );
+  };
+
+  // fechar/recarregar a aba com rascunho não salvo pede confirmação
+  useEffect(() => {
+    if (!editing || !dirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [editing, dirty]);
 
   const addComment = useMutation({
     mutationFn: () => api(`/api/issues/${identifier}/comments`, { method: "POST", body: { body: comment } }),
@@ -126,56 +167,73 @@ export function IssuePage() {
 
       <div className="w-full min-w-0 lg:col-start-1 lg:row-start-2">
         <div className="mx-auto max-w-3xl px-4 pt-5 sm:px-8 sm:pt-6">
-          <textarea
-            ref={titleRef}
-            rows={1}
-            aria-label="Título"
-            className="w-full resize-none overflow-hidden bg-transparent text-xl font-semibold outline-none sm:text-2xl"
-            value={title}
-            onChange={(e) => setTitle(e.target.value.replace(/\s*\n\s*/g, " "))}
-            onBlur={() => title.trim() && title !== issue.title && patch({ title: title.trim() })}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
+          {editing ? (
+            <form
+              className="flex flex-col gap-3"
+              aria-label="Editar issue"
+              onSubmit={(e) => {
                 e.preventDefault();
-                (e.target as HTMLTextAreaElement).blur();
-              }
-            }}
-          />
-          <div className="mt-3 sm:mt-4">
-            {editingDesc ? (
+                saveEdit();
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  cancelEdit();
+                } else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                  e.preventDefault();
+                  saveEdit();
+                }
+              }}
+            >
+              <textarea
+                ref={titleRef}
+                rows={1}
+                aria-label="Título"
+                className="input resize-none overflow-hidden text-xl font-semibold sm:text-2xl"
+                value={title}
+                onChange={(e) => setTitle(e.target.value.replace(/\s*\n\s*/g, " "))}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.ctrlKey && !e.metaKey) e.preventDefault();
+                }}
+              />
               <MarkdownEditor
                 ariaLabel="Descrição"
-                className="min-h-40"
-                autoFocus
+                className="min-h-48"
                 placeholder="Adicione uma descrição (Markdown)…"
                 value={description}
                 onChange={setDescription}
-                onBlur={() => description !== issue.description && patch({ description })}
-                onKeyDown={(e) => {
-                  if (e.key === "Escape") {
-                    e.stopPropagation();
-                    setEditingDesc(false);
-                  }
-                }}
-                toolbar={
-                  <button type="button" className="rounded px-2 py-0.5 hover:text-fg" onClick={() => setEditingDesc(false)}>
-                    Concluir
-                  </button>
-                }
               />
-            ) : issue.description.trim() ? (
-              <div className="cursor-text" onDoubleClick={() => setEditingDesc(true)}>
-                <Markdown>{issue.description}</Markdown>
-                <button className="btn btn-ghost mt-2 -ml-3 px-3 text-xs" onClick={() => setEditingDesc(true)}>
-                  Editar descrição
+              {update.error && <p className="text-sm text-red-400">{update.error.message}</p>}
+              <div className="flex items-center justify-end gap-2">
+                <span className="mr-auto hidden text-xs text-muted sm:inline">Ctrl+Enter salva · Esc cancela</span>
+                <button type="button" className="btn btn-ghost" onClick={cancelEdit}>
+                  Cancelar
+                </button>
+                <button className="btn btn-primary" disabled={!title.trim() || update.isPending}>
+                  {update.isPending ? "Salvando…" : "Salvar"}
                 </button>
               </div>
-            ) : (
-              <button className="w-full py-2 text-left text-muted hover:text-fg" onClick={() => setEditingDesc(true)}>
-                Adicione uma descrição (Markdown)…
-              </button>
-            )}
-          </div>
+            </form>
+          ) : (
+            <>
+              <div className="flex items-start gap-3">
+                <h1 className="min-w-0 flex-1 break-words text-xl font-semibold sm:text-2xl">{issue.title}</h1>
+                <button className="btn btn-ghost shrink-0 border border-line" onClick={startEdit} title="Editar (E)">
+                  <PencilIcon /> Editar
+                </button>
+              </div>
+              <div className="mt-3 sm:mt-4">
+                {issue.description.trim() ? (
+                  <Markdown>{issue.description}</Markdown>
+                ) : (
+                  <button className="w-full py-2 text-left text-muted hover:text-fg" onClick={startEdit}>
+                    Adicione uma descrição (Markdown)…
+                  </button>
+                )}
+              </div>
+            </>
+          )}
         </div>
       </div>
 

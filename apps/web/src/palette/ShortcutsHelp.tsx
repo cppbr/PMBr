@@ -36,6 +36,7 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
       ["p", "Mudar prioridade"],
       ["a", "Atribuir a…"],
       ["i", "Atribuir a mim"],
+      ["e", "Editar título e descrição (na página da issue)"],
       ["escape", "Voltar para a lista (na página da issue)"],
     ],
   },

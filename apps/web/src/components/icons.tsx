@@ -105,3 +105,11 @@ export function Avatar({ user, size = 20 }: { user: User | null; size?: number }
     </span>
   );
 }
+
+export function PencilIcon({ size = 14 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
+      <path d="M11 2.5l2.5 2.5L5.5 13H3v-2.5L11 2.5z" strokeLinejoin="round" />
+    </svg>
+  );
+}

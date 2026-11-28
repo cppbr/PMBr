@@ -30,7 +30,8 @@ body {
 
 @layer components {
 .input {
-  @apply w-full rounded-md border border-line bg-panel-2 px-3 py-2 text-sm outline-none placeholder:text-muted focus:border-accent;
+  /* 16px no celular evita o zoom automático do iOS ao focar */
+  @apply w-full rounded-md border border-line bg-panel-2 px-3 py-2 text-base outline-none placeholder:text-muted focus:border-accent sm:text-sm;
 }
 .btn {
   @apply inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors disabled:opacity-50;

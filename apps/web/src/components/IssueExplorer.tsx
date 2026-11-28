@@ -106,13 +106,13 @@ export function IssueExplorer({ projectKey, title }: { projectKey?: string; titl
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex items-center gap-3 border-b border-line px-6 py-3">
-        {title}
-        <div className="ml-4 flex rounded-md border border-line p-0.5">
+      <header className="flex items-center gap-3 border-b border-line px-4 py-2.5 md:px-6 md:py-3">
+        <div className="hidden min-w-0 items-center gap-3 md:flex">{title}</div>
+        <div className="flex rounded-md border border-line p-0.5 md:ml-4">
           {(["list", "board"] as const).map((v) => (
             <button
               key={v}
-              className={`rounded px-2.5 py-0.5 text-xs ${layout === v ? "bg-panel-2 text-fg" : "text-muted"}`}
+              className={`rounded px-3 py-1 text-xs md:px-2.5 md:py-0.5 ${layout === v ? "bg-panel-2 text-fg" : "text-muted"}`}
               onClick={() => setLayout(v)}
             >
               {v === "list" ? "Lista" : "Quadro"}
@@ -120,12 +120,12 @@ export function IssueExplorer({ projectKey, title }: { projectKey?: string; titl
           ))}
         </div>
         <button className="btn btn-primary ml-auto" onClick={() => setNewIssue({})} title="Atalho: C">
-          + Nova issue
+          + Nova<span className="hidden sm:inline"> issue</span>
         </button>
       </header>
 
       {/* Abas de visões salvas */}
-      <nav className="flex items-center gap-1 overflow-x-auto border-b border-line px-6 pt-1.5 text-sm" aria-label="Visões">
+      <nav className="flex items-center gap-1 overflow-x-auto whitespace-nowrap border-b border-line px-4 pt-1.5 text-sm md:px-6" aria-label="Visões">
         <button
           className={`border-b-2 px-2.5 pb-1.5 ${!viewId ? "border-accent text-fg" : "border-transparent text-muted hover:text-fg"}`}
           onClick={() => openView(null)}
@@ -145,7 +145,7 @@ export function IssueExplorer({ projectKey, title }: { projectKey?: string; titl
             </button>
             {v.id === viewId && (
               <button
-                className="text-muted opacity-0 hover:text-red-400 group-hover:opacity-100"
+                className="px-1 text-muted hover:text-red-400 md:opacity-0 md:group-hover:opacity-100"
                 aria-label={`Excluir visão ${v.name}`}
                 onClick={() => confirm(`Excluir a visão "${v.name}"? Ela some para todos.`) && deleteView.mutate(v)}
               >

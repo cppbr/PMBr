@@ -11,9 +11,15 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 pt-[12vh]" onMouseDown={onClose}>
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/60 px-3 pb-6 pt-[6vh] sm:px-4 sm:pt-[12vh]"
+      onMouseDown={onClose}
+    >
       <div
-        className="w-full max-w-xl rounded-xl border border-line bg-panel p-5 shadow-2xl"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="w-full max-w-xl rounded-xl border border-line bg-panel p-4 shadow-2xl sm:p-5"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <h2 className="mb-4 text-base font-semibold">{title}</h2>
@@ -162,7 +168,7 @@ export function NewIssueModal({
             if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && title) create.mutate();
           }}
         />
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           <select className="input" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">Status padrão (Todo)</option>
             {project?.statuses?.map((s) => (
@@ -189,7 +195,7 @@ export function NewIssueModal({
         </div>
         {create.error && <p className="text-sm text-red-400">{create.error.message}</p>}
         <div className="flex items-center justify-end gap-2">
-          <span className="mr-auto text-xs text-muted">Ctrl+Enter para criar</span>
+          <span className="mr-auto hidden text-xs text-muted sm:inline">Ctrl+Enter para criar</span>
           <button type="button" className="btn btn-ghost" onClick={onClose}>
             Cancelar
           </button>

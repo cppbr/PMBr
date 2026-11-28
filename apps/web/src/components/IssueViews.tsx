@@ -48,16 +48,21 @@ export function IssueRow({ issue, showProject }: { issue: Issue; showProject?: b
   return (
     <Link
       to={`/issue/${issue.identifier}`}
-      className="flex items-center gap-3 border-b border-line/60 px-6 py-2 hover:bg-panel-2"
+      className="flex items-center gap-2.5 border-b border-line/60 px-4 py-2.5 hover:bg-panel-2 md:gap-3 md:px-6 md:py-2"
     >
       <PriorityIcon priority={issue.priority} />
-      <span className="w-16 shrink-0 font-mono text-xs text-muted">{issue.identifier}</span>
+      <span className="w-14 shrink-0 font-mono text-xs text-muted md:w-16">{issue.identifier}</span>
       <StatusIcon status={issue.status} />
       <span className="min-w-0 flex-1 truncate">{issue.title}</span>
-      {showProject && <ProjectChip issue={issue} />}
-      <LabelChips issue={issue} />
-      <DueChip issue={issue} />
-      {issue.commentCount > 0 && <span className="text-xs text-muted">💬 {issue.commentCount}</span>}
+      {/* metadados secundários: só em telas largas (no celular, o prazo atrasado ainda aparece) */}
+      <span className="hidden shrink-0 items-center gap-3 lg:flex">
+        {showProject && <ProjectChip issue={issue} />}
+        <LabelChips issue={issue} />
+      </span>
+      <span className={isOverdue(issue) ? "shrink-0" : "hidden shrink-0 sm:inline"}>
+        <DueChip issue={issue} />
+      </span>
+      {issue.commentCount > 0 && <span className="hidden shrink-0 text-xs text-muted sm:inline">💬 {issue.commentCount}</span>}
       <Avatar user={issue.assignee} />
     </Link>
   );
@@ -82,11 +87,16 @@ export function IssueList({
         if (!group.length) return null;
         return (
           <section key={s.name}>
-            <header className="flex items-center gap-2 bg-panel px-6 py-2 text-sm">
+            <header className="flex items-center gap-2 bg-panel px-4 py-2 text-sm md:px-6">
               <StatusIcon status={s} />
               <span className="font-medium">{s.name}</span>
               <span className="text-muted">{group.length}</span>
-              <button className="ml-auto text-muted hover:text-fg" onClick={() => onAdd(s.name)} title="Nova issue">
+              <button
+                className="-my-1 ml-auto flex h-7 w-7 items-center justify-center rounded text-muted hover:bg-panel-2 hover:text-fg"
+                onClick={() => onAdd(s.name)}
+                title="Nova issue"
+                aria-label={`Nova issue em ${s.name}`}
+              >
                 +
               </button>
             </header>
@@ -149,14 +159,14 @@ export function IssueBoard({
   }
 
   return (
-    <div className="flex h-full gap-3 overflow-x-auto p-4">
+    <div className="flex h-full snap-x snap-mandatory gap-3 overflow-x-auto p-3 md:snap-none md:p-4">
       {statuses.map((s) => {
         const col = issues.filter((i) => inColumn(i, s));
         const isOver = over && sameName(over.status, s.name);
         return (
           <div
             key={s.name}
-            className={`flex w-72 shrink-0 flex-col rounded-lg bg-panel ${isOver ? "ring-1 ring-accent/60" : ""}`}
+            className={`flex w-[85vw] max-w-72 shrink-0 snap-center flex-col rounded-lg bg-panel md:w-72 ${isOver ? "ring-1 ring-accent/60" : ""}`}
             onDragOver={(e) => {
               e.preventDefault();
               if (!isOver) setOver({ status: s.name, index: col.length });
@@ -170,7 +180,12 @@ export function IssueBoard({
               <StatusIcon status={s} />
               <span className="font-medium">{s.name}</span>
               <span className="text-muted">{col.length}</span>
-              <button className="ml-auto text-muted hover:text-fg" onClick={() => onAdd(s.name)} title="Nova issue">
+              <button
+                className="-my-1 ml-auto flex h-7 w-7 items-center justify-center rounded text-muted hover:bg-panel-2 hover:text-fg"
+                onClick={() => onAdd(s.name)}
+                title="Nova issue"
+                aria-label={`Nova issue em ${s.name}`}
+              >
                 +
               </button>
             </header>

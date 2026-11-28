@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { api, PRIORITIES, type Activity } from "../api";
 import { Avatar, PriorityIcon, StatusIcon } from "../components/icons";
@@ -40,6 +40,20 @@ export function IssuePage() {
   const [description, setDescription] = useState("");
   const [labelInput, setLabelInput] = useState("");
   const [comment, setComment] = useState("");
+  const titleRef = useRef<HTMLTextAreaElement>(null);
+
+  // título quebra linha em telas estreitas: ajusta a altura ao conteúdo
+  useLayoutEffect(() => {
+    const el = titleRef.current;
+    if (!el) return;
+    const fit = () => {
+      el.style.height = "auto";
+      el.style.height = `${el.scrollHeight}px`;
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [title]);
 
   useEffect(() => {
     if (issue) {
@@ -78,77 +92,51 @@ export function IssuePage() {
   ].sort((x, y) => x.at.localeCompare(y.at));
 
   return (
-    <div className="flex h-full">
-      <div className="min-w-0 flex-1 overflow-y-auto">
-        <div className="flex items-center gap-2 border-b border-line px-6 py-3 text-sm text-muted">
-          <Link to={`/p/${issue.project.key}`} className="hover:text-fg">
-            {issue.project.name}
-          </Link>
-          <span>›</span>
-          <span className="font-mono">{issue.identifier}</span>
-        </div>
-        <div className="mx-auto max-w-3xl px-8 py-6">
-          <input
-            className="w-full bg-transparent text-2xl font-semibold outline-none"
+    // Grid: no desktop, propriedades numa coluna à direita (sticky); em telas estreitas,
+    // elas aparecem logo após título/descrição e antes da atividade — sem duplicar o painel.
+    <div className="grid min-h-full lg:grid-cols-[minmax(0,1fr)_18rem] lg:grid-rows-[auto_auto_1fr]">
+      <div className="flex items-center gap-2 border-b border-line px-4 py-3 text-sm text-muted md:px-6 lg:col-start-1 lg:row-start-1">
+        <Link to={`/p/${issue.project.key}`} className="truncate hover:text-fg">
+          {issue.project.name}
+        </Link>
+        <span>›</span>
+        <span className="font-mono">{issue.identifier}</span>
+      </div>
+
+      <div className="w-full min-w-0 lg:col-start-1 lg:row-start-2">
+        <div className="mx-auto max-w-3xl px-4 pt-5 sm:px-8 sm:pt-6">
+          <textarea
+            ref={titleRef}
+            rows={1}
+            aria-label="Título"
+            className="w-full resize-none overflow-hidden bg-transparent text-xl font-semibold outline-none sm:text-2xl"
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            onChange={(e) => setTitle(e.target.value.replace(/\s*\n\s*/g, " "))}
             onBlur={() => title.trim() && title !== issue.title && patch({ title: title.trim() })}
-            onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                (e.target as HTMLTextAreaElement).blur();
+              }
+            }}
           />
           <textarea
-            className="mt-4 min-h-40 w-full resize-y bg-transparent leading-relaxed text-fg/90 outline-none placeholder:text-muted"
+            className="mt-3 min-h-32 w-full resize-y bg-transparent leading-relaxed text-fg/90 outline-none placeholder:text-muted sm:mt-4 sm:min-h-40"
             placeholder="Adicione uma descrição (markdown)…"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             onBlur={() => description !== issue.description && patch({ description })}
           />
-
-          <h3 className="mt-8 border-t border-line pt-6 text-sm font-medium">Atividade</h3>
-          <ul className="mt-3 flex flex-col gap-3">
-            {timeline.map((t) =>
-              t.kind === "comment" ? (
-                <li key={t.c.id} className="rounded-lg border border-line bg-panel p-3">
-                  <div className="mb-1.5 flex items-center gap-2 text-xs text-muted">
-                    <Avatar user={t.c.author} size={18} />
-                    <span className="font-medium text-fg">{t.c.author.name}</span>
-                    {fmt(t.c.createdAt)}
-                  </div>
-                  <p className="whitespace-pre-wrap text-sm">{t.c.body}</p>
-                </li>
-              ) : (
-                <li key={t.a.id} className="flex items-center gap-2 px-1 text-xs text-muted">
-                  <Avatar user={t.a.actor} size={16} />
-                  <span className="text-fg/80">{t.a.actor.name}</span> {describe(t.a)}
-                  <span>· {fmt(t.a.createdAt)}</span>
-                </li>
-              ),
-            )}
-          </ul>
-          <form
-            className="mt-4 flex flex-col gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (comment.trim()) addComment.mutate();
-            }}
-          >
-            <textarea
-              className="input min-h-20"
-              placeholder="Escreva um comentário… (Ctrl+Enter envia)"
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && comment.trim()) addComment.mutate();
-              }}
-            />
-            <button className="btn btn-primary self-end" disabled={!comment.trim() || addComment.isPending}>
-              Comentar
-            </button>
-          </form>
         </div>
       </div>
 
-      <aside className="w-72 shrink-0 border-l border-line bg-panel p-5 text-sm">
-        <dl className="flex flex-col gap-4">
+      <aside
+        className="@container border-y border-line bg-panel text-sm lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:border-y-0 lg:border-l"
+        aria-label="Propriedades"
+      >
+        <div className="p-4 sm:px-8 lg:sticky lg:top-0 lg:p-5">
+        {/* colunas pela largura do próprio painel (container query), não da tela */}
+        <dl className="grid grid-cols-2 gap-x-3 gap-y-3 @xl:grid-cols-4 lg:flex lg:flex-col lg:gap-4">
           <div>
             <dt className="mb-1 text-xs text-muted">Status</dt>
             <dd className="flex items-center gap-2">
@@ -204,7 +192,7 @@ export function IssuePage() {
               />
             </dd>
           </div>
-          <div>
+          <div className="col-span-full">
             <dt className="mb-1 text-xs text-muted">Labels</dt>
             <dd className="flex flex-wrap gap-1.5">
               {issue.labels.map((l) => (
@@ -242,19 +230,69 @@ export function IssuePage() {
               </datalist>
             </form>
           </div>
-          <div className="border-t border-line pt-4 text-xs text-muted">
-            <p>Criada por {issue.creator.name}</p>
-            <p>{fmt(issue.createdAt)}</p>
-            <p className="mt-1">Atualizada {fmt(issue.updatedAt)}</p>
+          <div className="col-span-full flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-3 text-xs text-muted lg:block lg:pt-4">
+            <p>
+              Criada por {issue.creator.name} · {fmt(issue.createdAt)}
+            </p>
+            <p className="lg:mt-1">Atualizada {fmt(issue.updatedAt)}</p>
+            <button
+              className="btn btn-ghost ml-auto px-2 text-red-400 hover:text-red-300 lg:ml-0 lg:mt-4 lg:w-full lg:justify-center"
+              onClick={() => confirm(`Excluir ${issue.identifier}? Isso não pode ser desfeito.`) && remove.mutate()}
+            >
+              Excluir issue
+            </button>
           </div>
-          <button
-            className="btn btn-ghost justify-center text-red-400 hover:text-red-300"
-            onClick={() => confirm(`Excluir ${issue.identifier}? Isso não pode ser desfeito.`) && remove.mutate()}
-          >
-            Excluir issue
-          </button>
         </dl>
+        </div>
       </aside>
+
+      <section className="w-full min-w-0 lg:col-start-1 lg:row-start-3" aria-label="Atividade">
+        <div className="mx-auto max-w-3xl px-4 pb-10 sm:px-8">
+          <h3 className="mt-6 text-sm font-medium lg:mt-8 lg:border-t lg:border-line lg:pt-6">Atividade</h3>
+          <ul className="mt-3 flex flex-col gap-3">
+            {timeline.map((t) =>
+              t.kind === "comment" ? (
+                <li key={t.c.id} className="rounded-lg border border-line bg-panel p-3">
+                  <div className="mb-1.5 flex flex-wrap items-center gap-2 text-xs text-muted">
+                    <Avatar user={t.c.author} size={18} />
+                    <span className="font-medium text-fg">{t.c.author.name}</span>
+                    {fmt(t.c.createdAt)}
+                  </div>
+                  <p className="whitespace-pre-wrap break-words text-sm">{t.c.body}</p>
+                </li>
+              ) : (
+                <li key={t.a.id} className="flex items-start gap-2 px-1 text-xs text-muted">
+                  <Avatar user={t.a.actor} size={16} />
+                  <span className="min-w-0 break-words">
+                    <span className="text-fg/80">{t.a.actor.name}</span> {describe(t.a)}
+                    <span className="whitespace-nowrap"> · {fmt(t.a.createdAt)}</span>
+                  </span>
+                </li>
+              ),
+            )}
+          </ul>
+          <form
+            className="mt-4 flex flex-col gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (comment.trim()) addComment.mutate();
+            }}
+          >
+            <textarea
+              className="input min-h-20"
+              placeholder="Escreva um comentário… (Ctrl+Enter envia)"
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && comment.trim()) addComment.mutate();
+              }}
+            />
+            <button className="btn btn-primary self-end" disabled={!comment.trim() || addComment.isPending}>
+              Comentar
+            </button>
+          </form>
+        </div>
+      </section>
     </div>
   );
 }

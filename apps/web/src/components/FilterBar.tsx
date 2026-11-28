@@ -51,7 +51,7 @@ function MultiFilter<T extends string | number>({
     <div className="relative" ref={ref}>
       <button
         type="button"
-        className={`chip h-7 gap-1 ${sel.length ? "border-accent/60 bg-accent/10 text-fg" : "hover:text-fg"}`}
+        className={`chip h-8 gap-1 sm:h-7 ${sel.length ? "border-accent/60 bg-accent/10 text-fg" : "hover:text-fg"}`}
         onClick={() => setOpen(!open)}
         aria-expanded={open}
       >
@@ -72,7 +72,7 @@ function MultiFilter<T extends string | number>({
         )}
       </button>
       {open && (
-        <div className="absolute left-0 top-8 z-40 w-60 rounded-lg border border-line bg-panel p-1 shadow-2xl">
+        <div className="absolute left-0 top-8 z-40 w-60 max-w-[calc(100vw-2rem)] rounded-lg border border-line bg-panel p-1 shadow-2xl">
           {options.length > 7 && (
             <input
               autoFocus
@@ -85,7 +85,7 @@ function MultiFilter<T extends string | number>({
           <ul className="max-h-72 overflow-y-auto">
             {shown.map((o) => (
               <li key={String(o.value)}>
-                <label className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-panel-2">
+                <label className="flex cursor-pointer items-center gap-2 rounded px-2 py-2.5 text-sm hover:bg-panel-2 sm:py-1.5">
                   <input type="checkbox" checked={sel.includes(o.value)} onChange={() => toggle(o.value)} />
                   {o.icon}
                   <span className="truncate">{o.label}</span>
@@ -152,10 +152,11 @@ function SearchBox({ value, onChange }: { value?: string; onChange: (q: string |
   }, []);
 
   return (
-    <div className="relative">
+    <div className="relative w-full sm:w-auto">
       <input
         ref={ref}
-        className="input h-7 w-56 py-0 pr-6 text-xs"
+        type="search"
+        className="input h-9 w-full py-0 pr-7 sm:h-7 sm:w-56 sm:text-xs"
         placeholder="Buscar título, descrição, comentário…  /"
         value={text}
         onChange={(e) => setText(e.target.value)}
@@ -207,7 +208,7 @@ export function FilterBar({
   const n = activeCount(filters) + (filters.q ? 1 : 0);
 
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b border-line px-6 py-2">
+    <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2 md:px-6">
       <SearchBox value={filters.q} onChange={(q) => set("q", q)} />
       <MultiFilter
         label="Status"
@@ -260,7 +261,7 @@ export function FilterBar({
         <label className="flex items-center gap-1 text-xs text-muted">
           Ordenar
           <select
-            className="input h-7 w-auto py-0 text-xs"
+            className="input h-8 w-auto py-0 sm:h-7 sm:text-xs"
             value={filters.sort ?? "manual"}
             onChange={(e) => set("sort", e.target.value === "manual" ? undefined : (e.target.value as Sort))}
           >

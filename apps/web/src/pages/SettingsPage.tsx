@@ -38,7 +38,7 @@ export function SettingsPage() {
   });
 
   return (
-    <div className="mx-auto max-w-2xl px-8 py-8">
+    <div className="mx-auto max-w-2xl px-4 py-6 sm:px-8 sm:py-8">
       <h1 className="text-xl font-semibold">Configurações</h1>
 
       <section className="mt-8">
@@ -47,7 +47,7 @@ export function SettingsPage() {
           {user?.name} · {user?.email}
         </p>
         <form
-          className="mt-3 flex gap-2"
+          className="mt-3 flex flex-col gap-2 sm:flex-row"
           onSubmit={(e) => {
             e.preventDefault();
             changePassword.mutate();
@@ -77,7 +77,7 @@ export function SettingsPage() {
           <code className="text-fg">Authorization: Bearer &lt;token&gt;</code>.
         </p>
         <form
-          className="mt-3 flex gap-2"
+          className="mt-3 flex flex-col gap-2 sm:flex-row"
           onSubmit={(e) => {
             e.preventDefault();
             create.mutate();
@@ -96,8 +96,8 @@ export function SettingsPage() {
         )}
         <ul className="mt-4 divide-y divide-line rounded-lg border border-line">
           {tokens?.map((t) => (
-            <li key={t.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
-              <span className="flex-1">{t.name}</span>
+            <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm">
+              <span className="min-w-0 flex-1 truncate">{t.name}</span>
               <code className="font-mono text-xs text-muted">{t.prefix}…</code>
               <span className="text-xs text-muted">
                 {t.lastUsedAt ? `usado ${new Date(t.lastUsedAt).toLocaleDateString("pt-BR")}` : "nunca usado"}

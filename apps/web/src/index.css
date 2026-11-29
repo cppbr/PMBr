@@ -103,6 +103,9 @@ select.input {
 .md .task-list-item input {
   @apply mr-1.5 align-middle accent-accent;
 }
+.md img {
+  @apply inline-block h-auto max-w-full rounded-md border border-line;
+}
 .md a {
   @apply text-indigo-400 underline underline-offset-2 hover:text-indigo-300;
 }

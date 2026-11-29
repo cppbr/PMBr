@@ -6,6 +6,7 @@ import { Avatar, PencilIcon, PriorityIcon, StatusIcon } from "../components/icon
 import { CycleIcon, fmtRange } from "../components/cycles";
 import { Markdown } from "../components/Markdown";
 import { MarkdownEditor } from "../components/MarkdownEditor";
+import { useImageDrafts } from "../attachments";
 import { useActivity, useComments, useCycles, useIssue, useProject, useUpdateIssue, useUsers } from "../hooks";
 import { useHotkeys } from "../hotkeys";
 import { appendText } from "../mdImport";
@@ -51,6 +52,9 @@ export function IssuePage() {
   const [comment, setComment] = useState("");
   const [editing, setEditing] = useState(false);
   const titleRef = useRef<HTMLTextAreaElement>(null);
+  // imagens enviadas na edição da descrição / no comentário em rascunho
+  const descImages = useImageDrafts();
+  const commentImages = useImageDrafts();
 
   // título quebra linha em telas estreitas: ajusta a altura ao conteúdo
   useLayoutEffect(() => {
@@ -89,7 +93,11 @@ export function IssuePage() {
   }, [issue?.id, issue?.updatedAt, editing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // sai do modo de edição ao trocar de issue
-  useEffect(() => setEditing(false), [identifier]);
+  useEffect(() => {
+    setEditing(false);
+    descImages.discard();
+    commentImages.discard();
+  }, [identifier]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const startEdit = () => {
     if (!issue) return;
@@ -102,10 +110,14 @@ export function IssuePage() {
   const cancelEdit = () => {
     if (dirty && !confirm(t("Discard your changes?"))) return;
     setEditing(false);
+    descImages.discard();
   };
   const saveEdit = () => {
     if (!issue || !title.trim()) return;
-    if (!dirty) return setEditing(false);
+    if (!dirty) {
+      descImages.discard();
+      return setEditing(false);
+    }
     update.mutate(
       {
         identifier,
@@ -114,7 +126,12 @@ export function IssuePage() {
           ...(description !== issue.description ? { description } : {}),
         },
       },
-      { onSuccess: () => setEditing(false) },
+      {
+        onSuccess: () => {
+          setEditing(false);
+          descImages.discard(); // só sobram as imagens que ficaram no texto salvo
+        },
+      },
     );
   };
 
@@ -130,6 +147,7 @@ export function IssuePage() {
     mutationFn: () => api(`/api/issues/${identifier}/comments`, { method: "POST", body: { body: comment } }),
     onSuccess: () => {
       setComment("");
+      commentImages.discard();
       qc.invalidateQueries({ queryKey: ["comments", identifier] });
       qc.invalidateQueries({ queryKey: ["issues"] });
     },
@@ -206,6 +224,7 @@ export function IssuePage() {
                 value={description}
                 onChange={setDescription}
                 onImport={(text) => setDescription((d) => appendText(d, text))}
+                onImageUploaded={descImages.track}
               />
               {update.error && <p className="text-sm text-red-400">{update.error.message}</p>}
               <div className="flex items-center justify-end gap-2">
@@ -419,6 +438,7 @@ export function IssuePage() {
               value={comment}
               onChange={setComment}
               onImport={(text) => setComment((c) => appendText(c, text))}
+              onImageUploaded={commentImages.track}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && comment.trim()) addComment.mutate();
               }}

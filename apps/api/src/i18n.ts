@@ -35,6 +35,9 @@ const MESSAGES = {
   target_cycle_not_found: { en: "Target cycle not found in this project", "pt-BR": "Ciclo de destino não encontrado neste projeto" },
   same_cycle: { en: "Target is the same as the source", "pt-BR": "Destino igual à origem" },
   cycle_default_name: { en: "Cycle {n}", "pt-BR": "Ciclo {n}" },
+  attachment_empty: { en: "Empty file", "pt-BR": "Arquivo vazio" },
+  attachment_type: { en: "Use a PNG, JPEG, GIF or WebP image", "pt-BR": "Use uma imagem PNG, JPEG, GIF ou WebP" },
+  attachment_not_found: { en: "Image not found", "pt-BR": "Imagem não encontrada" },
 } satisfies Record<string, Record<Lang, string>>;
 
 export type MessageCode = keyof typeof MESSAGES;

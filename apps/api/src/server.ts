@@ -3,6 +3,8 @@ import Fastify from "fastify";
 import { ZodError } from "zod";
 import { prisma } from "./db.js";
 import { eventRoutes, listenerCount, publishOnWrite } from "./events.js";
+import { sweepAttachments } from "./attachments.js";
+import { attachmentRoutes } from "./routes/attachments.js";
 import { authRoutes } from "./routes/auth.js";
 import { cycleRoutes } from "./routes/cycles.js";
 import { issueRoutes } from "./routes/issues.js";
@@ -51,10 +53,16 @@ await app.register(projectRoutes);
 await app.register(issueRoutes);
 await app.register(viewRoutes);
 await app.register(cycleRoutes);
+await app.register(attachmentRoutes);
 
 const port = Number(process.env.API_PORT ?? 4000);
 const host = process.env.API_HOST ?? "127.0.0.1";
 await app.listen({ port, host });
+
+// faxina dos anexos: rascunhos abandonados e arquivos sem registro
+const sweep = () => sweepAttachments(app.log).catch((e) => app.log.error(e, "attachments sweep failed"));
+void sweep();
+setInterval(sweep, 60 * 60 * 1000).unref();
 
 for (const sig of ["SIGINT", "SIGTERM"] as const) {
   process.on(sig, async () => {

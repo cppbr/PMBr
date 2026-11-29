@@ -5,6 +5,7 @@ import { api, PRIORITIES, type Issue, type Project } from "../api";
 import { useProject, useProjects, useUsers } from "../hooks";
 import { appendText, splitTitle } from "../mdImport";
 import { MarkdownEditor } from "./MarkdownEditor";
+import { useImageDrafts } from "../attachments";
 import { t } from "../i18n";
 
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
@@ -124,6 +125,8 @@ export function NewIssueModal({
   const [status, setStatus] = useState(defaultStatus ?? "");
   const [priority, setPriority] = useState(0);
   const [assigneeId, setAssigneeId] = useState("");
+  // imagens enviadas antes de criar: ao fechar o modal sem criar, são apagadas (ver useImageDrafts)
+  const images = useImageDrafts();
 
   const create = useMutation({
     mutationFn: () =>
@@ -171,6 +174,7 @@ export function NewIssueModal({
           placeholder={t("Description (Markdown)")}
           value={description}
           onChange={setDescription}
+          onImageUploaded={images.track}
           onImport={(text) => {
             // criar issue a partir de um .md: o primeiro "# Título" vira o título
             const { title: h1, body } = splitTitle(text);

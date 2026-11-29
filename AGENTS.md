@@ -92,7 +92,7 @@ CLI equivalents: `pmbr issues -p PMB --open`, `pmbr issue show PMB-12`, `pmbr is
 2. **Start**: move the issue to **In Progress** and assign it to yourself (`assignee: "me"`) before writing code.
 3. **Finish**: move it to **Done** and add a comment summarizing what shipped, how it was tested and anything left open. Bugs or ideas found along the way become **new issues**, not silent scope creep.
 4. Always cite issues by identifier (`PMB-12`) and include the `url` returned by the tools.
-5. Descriptions and comments are **Markdown (GFM)**. To import a `.md` file, read it and send its text (`description`, or `pmbr issue create -p KEY --from-file note.md`); PMBr stores text only.
+5. Descriptions and comments are **Markdown (GFM)**. To import a `.md` file, read it and send its text (`description`, or `pmbr issue create -p KEY --from-file note.md`); PMBr stores text only. Images in the web UI are uploaded files embedded as `![alt](/api/attachments/<id>)`: keep those links when you rewrite a description, because removing the last reference deletes the image.
 6. Statuses: `Backlog`, `Todo`, `In Progress`, `In Review`, `Done`, `Canceled` (check `get_project` for the real list). Priorities: `none`, `urgent`, `high`, `medium`, `low`.
 7. Never delete issues or projects you did not create in the same task without asking. Use temporary projects for destructive tests and delete them afterwards.
 

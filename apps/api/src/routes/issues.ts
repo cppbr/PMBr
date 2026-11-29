@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { attachmentsOfIssue, removeAttachmentFiles, syncIssueAttachments } from "../attachments.js";
 import { requireAuth } from "../auth.js";
 import { cycleName, resolveCycleRef } from "../cycles.js";
 import { prisma } from "../db.js";
@@ -158,6 +159,7 @@ export async function issueRoutes(app: FastifyInstance) {
       await tx.activity.create({ data: { issueId: created.id, actorId: req.user.id, action: "created" } });
       return created;
     });
+    if (issue.description) await syncIssueAttachments(issue.id);
     return reply.code(201).send({ issue: serializeIssue(issue) });
   });
 
@@ -242,13 +244,16 @@ export async function issueRoutes(app: FastifyInstance) {
       }
       return u;
     });
+    if (data.description !== undefined) await syncIssueAttachments(issue.id);
     return { issue: serializeIssue(updated) };
   });
 
   app.delete<{ Params: { id: string } }>("/api/issues/:id", async (req, reply) => {
     const issue = await loadIssue(req.params.id, reply);
     if (!issue) return;
-    await prisma.issue.delete({ where: { id: issue.id } });
+    const files = await attachmentsOfIssue(issue.id);
+    await prisma.issue.delete({ where: { id: issue.id } }); // linhas de Attachment caem em cascata
+    await removeAttachmentFiles(files);
     return { ok: true };
   });
 
@@ -273,13 +278,19 @@ export async function issueRoutes(app: FastifyInstance) {
       data: { issueId: issue.id, authorId: req.user.id, body },
       include: { author: { select: userSelect } },
     });
+    await syncIssueAttachments(issue.id);
     return reply.code(201).send({ comment });
   });
 
   app.delete<{ Params: { id: string; commentId: string } }>(
     "/api/issues/:id/comments/:commentId",
     async (req) => {
+      const comment = await prisma.comment.findFirst({
+        where: { id: req.params.commentId, authorId: req.user.id },
+        select: { issueId: true },
+      });
       await prisma.comment.deleteMany({ where: { id: req.params.commentId, authorId: req.user.id } });
+      if (comment) await syncIssueAttachments(comment.issueId);
       return { ok: true };
     },
   );

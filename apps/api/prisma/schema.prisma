@@ -21,6 +21,7 @@ model User {
   comments     Comment[]
   activities   Activity[]
   views        View[]
+  attachments  Attachment[]
 }
 
 enum TokenKind {
@@ -153,6 +154,7 @@ model Issue {
   labels      Label[]
   comments    Comment[]
   activities  Activity[]
+  attachments Attachment[]
 
   @@unique([projectId, number])
   @@index([projectId, statusId])
@@ -184,6 +186,23 @@ model Activity {
   fromValue String?
   toValue   String?
   createdAt DateTime @default(now())
+
+  @@index([issueId])
+}
+
+/// Imagem anexada (o arquivo fica em disco: <UPLOAD_DIR>/<id>.<ext>; aqui só os metadados).
+/// issueId null = rascunho: enviada mas ainda não usada numa issue/comentário salvo.
+/// Rascunhos são ligados à issue quando o texto salvo cita /api/attachments/<id>.
+model Attachment {
+  id           String   @id
+  issueId      String?
+  issue        Issue?   @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  uploaderId   String
+  uploader     User     @relation(fields: [uploaderId], references: [id], onDelete: Cascade)
+  originalName String
+  mime         String
+  size         Int
+  createdAt    DateTime @default(now())
 
   @@index([issueId])
 }

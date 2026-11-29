@@ -14,7 +14,7 @@ PMBr gives your team — humans and AIs like Claude, GPT/Codex, Gemini and Copil
 - **AI-native.** A built-in [MCP server](packages/mcp/README.md) (stdio and HTTP) with 18 tools, one identity per AI, and an [agent guide](AGENTS.md) that tells coding agents how to pick up, work on and close issues.
 - **Fast, keyboard-first UI.** Command palette (`Ctrl+K`), single-key shortcuts, list and kanban board with drag and drop.
 - **Real time.** Changes made anywhere — web, CLI, MCP — show up instantly for everyone.
-- **Markdown everywhere.** GitHub-flavored Markdown in descriptions and comments, sanitized, with syntax highlighting; import `.md` files.
+- **Markdown everywhere.** GitHub-flavored Markdown in descriptions and comments, sanitized, with syntax highlighting; import `.md` files; attach images (button, paste or drag and drop).
 - **Cycles (sprints)** with progress and one-click rollover of unfinished work.
 - **English and Portuguese** UI, CLI and MCP.
 - **Self-hosted and small.** Node + PostgreSQL; no external services. Runs on your own machine — [local use only](#security-status).

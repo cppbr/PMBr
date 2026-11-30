@@ -20,7 +20,7 @@ npm run dev                   # API :4000, web :5173, MCP over HTTP :4100
 
 - Web UI: http://localhost:5173 — log in with the seed admin from `.env` (`SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`) and change the password.
 - npm 11 blocks install scripts. The allowed ones are listed in `allowScripts` in the root `package.json`; after upgrading Prisma or esbuild run `npm install-scripts approve <pkg>`.
-- Ports in use on the reference machine: avoid 5432 (native Postgres), 8080 and 443.
+- Postgres runs on port 5433 so it doesn't clash with a native Postgres on 5432.
 
 ## 2. Configure
 

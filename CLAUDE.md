@@ -1,9 +1,9 @@
 # PMBr — notas para o Claude
 
 - Monorepo npm workspaces: `apps/api` (Fastify + Prisma 6), `apps/web` (React + Vite + Tailwind 4), `packages/cli` (`pmbr`).
-- Postgres roda no container `pmbr-db` (porta 5433, user/senha/db `pmbr`). Não use o Postgres 18 nativo do Windows (5432) nem as portas do Plane (8080/443).
+- Postgres roda no container `pmbr-db` (porta 5433, user/senha/db `pmbr`). A 5433 evita conflito com um Postgres nativo na 5432.
 - Dev: `npm run dev` (ou a config `pmbr-dev` de `.claude/launch.json`). API em 4000, web em 5173 (proxy `/api`).
-- Nesta máquina o PMBr fica sempre no ar pela tarefa agendada `PMBr` (`scripts/install-service.ps1`, watchdog em `scripts/pmbr-service.ps1`, logs em `%LOCALAPPDATA%\PMBr\logs`). Use a config `pmbr-attach` em vez de subir outro servidor. Antes de `prisma generate`/`npm install` (DLL travada): `Stop-ScheduledTask PMBr` e encerre os processos nas portas 4000/4100/5173 (parar a tarefa não mata o `npm run dev`); depois `Start-ScheduledTask PMBr`. `-Uninstall` no install-service remove a tarefa.
+- Windows, opcional: `scripts/install-service.ps1` instala a tarefa agendada `PMBr`, que mantém o dev sempre no ar (watchdog em `scripts/pmbr-service.ps1`, logs em `%LOCALAPPDATA%\PMBr\logs`). Se ela estiver instalada (`Get-ScheduledTask PMBr`), use a config `pmbr-attach` em vez de subir outro servidor e, antes de `prisma generate`/`npm install` (DLL travada): `Stop-ScheduledTask PMBr` e encerre os processos nas portas 4000/4100/5173 (parar a tarefa não mata o `npm run dev`); depois `Start-ScheduledTask PMBr`. `-Uninstall` no install-service remove a tarefa.
 - Mudou `schema.prisma` → `npm run db:migrate -- --name <nome>`, depois `npm run typecheck`.
 - npm 11+ bloqueia install scripts: os permitidos estão em `allowScripts` no `package.json` raiz. Ao atualizar o Prisma/esbuild, aprove a nova versão com `npm install-scripts approve <pkg>`.
 - Filtros de issues têm um formato canônico (`apps/api/src/filters.ts` ↔ `apps/web/src/filters.ts`) usado na URL, nas visões salvas, na CLI e no MCP. Mudou um campo → atualize os dois lados + `filterQuery` da CLI e do MCP.

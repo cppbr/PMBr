@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { prisma } from "./db.js";
 
-// Imagens anexadas a issues/comentários. O arquivo fica em disco (UPLOAD_DIR, padrão apps/api/uploads)
+// Arquivos anexados a issues/comentários (imagens, PDF, documentos). O arquivo fica em disco (UPLOAD_DIR, padrão apps/api/uploads)
 // com o nome <id>.<ext>; o banco guarda só os metadados (tabela Attachment).
 
 export const UPLOAD_DIR = path.resolve(process.env.UPLOAD_DIR ?? fileURLToPath(new URL("../uploads", import.meta.url)));
@@ -13,12 +13,52 @@ mkdirSync(UPLOAD_DIR, { recursive: true });
 
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 
-/** Tipos aceitos → extensão. SVG fica de fora (pode carregar script). */
+/** Imagens aceitas → extensão. SVG fica de fora (pode carregar script). Aparecem embutidas no texto. */
 export const IMAGE_TYPES: Record<string, string> = {
   "image/png": "png",
   "image/jpeg": "jpg",
   "image/gif": "gif",
   "image/webp": "webp",
+};
+
+/**
+ * Outros arquivos, pela extensão do nome: o tipo gravado sai daqui e o conteúdo tem de bater com a
+ * família (assinatura binária ou texto UTF-8). Aparecem como link no texto.
+ */
+type Family = "pdf" | "zip" | "ole" | "text";
+const FILE_TYPES: Record<string, { mime: string; family: Family }> = {
+  pdf: { mime: "application/pdf", family: "pdf" },
+  zip: { mime: "application/zip", family: "zip" },
+  docx: { mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", family: "zip" },
+  xlsx: { mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", family: "zip" },
+  pptx: { mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation", family: "zip" },
+  odt: { mime: "application/vnd.oasis.opendocument.text", family: "zip" },
+  ods: { mime: "application/vnd.oasis.opendocument.spreadsheet", family: "zip" },
+  odp: { mime: "application/vnd.oasis.opendocument.presentation", family: "zip" },
+  doc: { mime: "application/msword", family: "ole" },
+  xls: { mime: "application/vnd.ms-excel", family: "ole" },
+  ppt: { mime: "application/vnd.ms-powerpoint", family: "ole" },
+  txt: { mime: "text/plain", family: "text" },
+  log: { mime: "text/plain", family: "text" },
+  md: { mime: "text/markdown", family: "text" },
+  csv: { mime: "text/csv", family: "text" },
+  json: { mime: "application/json", family: "text" },
+  // scripts, prompts e configs: gravados e servidos como texto puro (nunca executados nem renderizados)
+  ...Object.fromEntries(
+    (
+      "prompt sh bash zsh ps1 psm1 bat cmd py rb pl php js mjs cjs ts tsx jsx java kt go rs c h cpp hpp cs swift lua r " +
+      "sql yaml yml toml ini conf cfg xml html css scss diff patch"
+    )
+      .split(" ")
+      .map((ext) => [ext, { mime: "text/plain", family: "text" as const }]),
+  ),
+};
+
+/** tipo gravado → extensão do arquivo em disco */
+const EXT_BY_MIME: Record<string, string> = {
+  ...IMAGE_TYPES,
+  ...Object.fromEntries(Object.entries(FILE_TYPES).map(([ext, t]) => [t.mime, ext])),
+  "text/plain": "txt",
 };
 
 /** Confere o tipo real pelos primeiros bytes (não confia no Content-Type do cliente). */
@@ -31,13 +71,55 @@ export function sniffImage(buf: Buffer): string | null {
   return null;
 }
 
+function isUtf8Text(buf: Buffer) {
+  if (buf.includes(0)) return false;
+  try {
+    new TextDecoder("utf-8", { fatal: true }).decode(buf);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function matchesFamily(buf: Buffer, family: Family) {
+  const head = buf.subarray(0, 8);
+  switch (family) {
+    case "pdf":
+      return head.subarray(0, 5).toString("latin1") === "%PDF-";
+    case "zip":
+      return head.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
+    case "ole":
+      return head.equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]));
+    case "text":
+      return isUtf8Text(buf);
+  }
+}
+
+/** Tipo do arquivo enviado: imagem pelo conteúdo; o resto pela extensão, conferida pelo conteúdo. null = recusado. */
+export function detectType(buf: Buffer, fileName: string): string | null {
+  const image = sniffImage(buf);
+  if (image) return image;
+  const ext = /\.([a-z0-9]+)$/i.exec(fileName)?.[1]?.toLowerCase();
+  const t = ext ? FILE_TYPES[ext] : undefined;
+  return t && matchesFamily(buf, t.family) ? t.mime : null;
+}
+
+export const isImageMime = (mime: string) => mime in IMAGE_TYPES;
+
+/** Abre no navegador (imagem, PDF, texto); o resto é baixado. */
+export const opensInline = (mime: string) => isImageMime(mime) || mime === "application/pdf" || mime.startsWith("text/") || mime === "application/json";
+
+/** Content-Type de resposta: texto sempre como text/plain UTF-8 (nunca interpretado). */
+export const servedType = (mime: string) =>
+  mime.startsWith("text/") || mime === "application/json" ? "text/plain; charset=utf-8" : mime;
+
 /** id aleatório (128 bits, url-safe): também é o nome do arquivo, então nunca repete nem é adivinhável. */
 export const newAttachmentId = () => randomBytes(16).toString("base64url");
 
 const ID_RE = /^[A-Za-z0-9_-]{22}$/;
 export const isAttachmentId = (id: string) => ID_RE.test(id);
 
-export const attachmentPath = (id: string, mime: string) => path.join(UPLOAD_DIR, `${id}.${IMAGE_TYPES[mime] ?? "bin"}`);
+export const attachmentPath = (id: string, mime: string) => path.join(UPLOAD_DIR, `${id}.${EXT_BY_MIME[mime] ?? "bin"}`);
 
 /** ids citados num texto Markdown (/api/attachments/<id>) */
 export function referencedIds(text: string): Set<string> {

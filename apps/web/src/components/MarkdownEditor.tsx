@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
-import { type Attachment, IMAGE_ACCEPT, imageMarkdown, isImageFile, uploadImage } from "../attachments";
+import { ATTACH_ACCEPT, type Attachment, attachmentMarkdown, isAttachableFile, uploadAttachment } from "../attachments";
 import { MD_ACCEPT, readMarkdownFile } from "../mdImport";
+import { FileImportIcon, PaperclipIcon } from "./icons";
 import { Markdown } from "./Markdown";
 import { t } from "../i18n";
 
@@ -15,13 +16,16 @@ type Props = {
   onBlur?: React.FocusEventHandler<HTMLTextAreaElement>;
   /** habilita "Importar .md" e arrastar-soltar; recebe o texto do arquivo (o arquivo é descartado) */
   onImport?: (text: string, fileName: string) => void;
-  /** habilita "Anexar imagem", colar e arrastar imagens; recebe cada imagem enviada (rascunho) */
-  onImageUploaded?: (a: Attachment) => void;
+  /** habilita "Anexar arquivo", colar e arrastar arquivos; recebe cada anexo enviado (rascunho) */
+  onFileUploaded?: (a: Attachment) => void;
 };
 
 let uploadSeq = 0;
 
-/** Textarea de Markdown com abas Escrever / Visualizar e importação opcional de .md. */
+/** arquivo que "Importar .md" lê como texto (ao arrastar, vai para a importação em vez de virar anexo) */
+const isMarkdownFile = (f: File) => /\.(md|markdown|mdown|txt)$/i.test(f.name);
+
+/** Textarea de Markdown com abas Escrever / Visualizar, anexos e importação opcional de .md. */
 export function MarkdownEditor({
   value,
   onChange,
@@ -32,23 +36,23 @@ export function MarkdownEditor({
   onKeyDown,
   onBlur,
   onImport,
-  onImageUploaded,
+  onFileUploaded,
 }: Props) {
   const [tab, setTab] = useState<"write" | "preview">("write");
   const [dragging, setDragging] = useState(false);
   const [importError, setImportError] = useState("");
   const [uploading, setUploading] = useState(0);
   const fileRef = useRef<HTMLInputElement>(null);
-  const imageRef = useRef<HTMLInputElement>(null);
+  const attachRef = useRef<HTMLInputElement>(null);
   const areaRef = useRef<HTMLTextAreaElement>(null);
   // o upload termina depois: lê sempre o texto mais recente
   const valueRef = useRef(value);
   valueRef.current = value;
-  const acceptsDrop = !!onImport || !!onImageUploaded;
+  const acceptsDrop = !!onImport || !!onFileUploaded;
 
-  /** Envia as imagens e põe o Markdown delas no cursor (um marcador "Enviando…" enquanto sobe). */
-  const uploadImages = (files: File[]) => {
-    if (!onImageUploaded || !files.length) return;
+  /** Envia os arquivos e põe o Markdown deles no cursor (um marcador "Enviando…" enquanto sobe). */
+  const uploadFiles = (files: File[]) => {
+    if (!onFileUploaded || !files.length) return;
     setImportError("");
     setTab("write");
     const el = areaRef.current;
@@ -56,7 +60,7 @@ export function MarkdownEditor({
     const start = el ? el.selectionStart : cur.length;
     const end = el ? el.selectionEnd : cur.length;
     const marks = files.map(
-      (f) => `![${t("Uploading {name}…", { name: (f.name || "image").replace(/[[\]\r\n]/g, " ") })} #${++uploadSeq}]()`,
+      (f) => `![${t("Uploading {name}…", { name: (f.name || "file").replace(/[[\]\r\n]/g, " ") })} #${++uploadSeq}]()`,
     );
     const before = cur.slice(0, start);
     const insert = (before && !before.endsWith("\n") ? "\n" : "") + marks.join("\n") + "\n";
@@ -73,9 +77,9 @@ export function MarkdownEditor({
       setUploading((n) => n + 1);
       let replacement = "";
       try {
-        const a = await uploadImage(file);
-        onImageUploaded(a);
-        replacement = imageMarkdown(a);
+        const a = await uploadAttachment(file);
+        onFileUploaded(a);
+        replacement = attachmentMarkdown(a);
       } catch (e) {
         setImportError((e as Error).message);
       } finally {
@@ -93,8 +97,8 @@ export function MarkdownEditor({
   };
 
   const dropFiles = (files: File[]) => {
-    const images = files.filter(isImageFile);
-    if (images.length && onImageUploaded) return uploadImages(images);
+    if (onImport && files.length === 1 && isMarkdownFile(files[0]!)) return importFile(files[0]);
+    if (onFileUploaded) return uploadFiles(files);
     importFile(files[0]);
   };
 
@@ -109,6 +113,8 @@ export function MarkdownEditor({
     }
   };
 
+  const toolCls =
+    "inline-flex items-center gap-1.5 rounded-md border border-line bg-panel-2 px-2 py-1 text-xs text-fg/80 transition-colors hover:border-accent/60 hover:text-fg";
   const tabCls = (t: typeof tab) =>
     `rounded px-2 py-0.5 text-xs ${tab === t ? "bg-panel-2 text-fg" : "text-muted hover:text-fg"}`;
   return (
@@ -137,26 +143,28 @@ export function MarkdownEditor({
         <button type="button" role="tab" aria-selected={tab === "preview"} className={tabCls("preview")} onClick={() => setTab("preview")}>
           {t("Preview")}
         </button>
-        <span className="ml-auto flex items-center gap-2 text-xs text-muted">
-          {onImageUploaded && (
+        <span className="ml-auto flex items-center gap-1">
+          {onFileUploaded && (
             <>
               <button
                 type="button"
-                className="rounded px-2 py-0.5 hover:bg-panel-2 hover:text-fg"
-                title={t("Attach an image (PNG, JPEG, GIF or WebP). You can also paste or drag and drop it.")}
-                onClick={() => imageRef.current?.click()}
+                className={toolCls}
+                title={t("Attach a file: image, PDF, Office/OpenDocument, text/Markdown, script, CSV, JSON or ZIP (max. 10 MB). You can also paste or drag and drop it.")}
+                aria-label={t("Attach file")}
+                onClick={() => attachRef.current?.click()}
               >
-                {uploading ? t("Uploading…") : t("Attach image")}
+                <PaperclipIcon />
+                <span className="hidden sm:inline">{uploading ? t("Uploading…") : t("Attach file")}</span>
               </button>
               <input
-                ref={imageRef}
+                ref={attachRef}
                 type="file"
-                accept={IMAGE_ACCEPT}
+                accept={ATTACH_ACCEPT}
                 multiple
                 className="hidden"
-                aria-label={t("Image file")}
+                aria-label={t("Attachment file")}
                 onChange={(e) => {
-                  uploadImages([...(e.target.files ?? [])]);
+                  uploadFiles([...(e.target.files ?? [])]);
                   e.target.value = "";
                 }}
               />
@@ -166,11 +174,13 @@ export function MarkdownEditor({
             <>
               <button
                 type="button"
-                className="rounded px-2 py-0.5 hover:bg-panel-2 hover:text-fg"
+                className={toolCls}
                 title={t("Import the text of a .md file (the file itself is not stored). You can also drag and drop it.")}
+                aria-label={t("Import .md")}
                 onClick={() => fileRef.current?.click()}
               >
-                {t("Import .md")}
+                <FileImportIcon />
+                <span className="hidden sm:inline">{t("Import .md")}</span>
               </button>
               <input
                 ref={fileRef}
@@ -185,7 +195,6 @@ export function MarkdownEditor({
               />
             </>
           )}
-          <span className="hidden sm:inline">Markdown</span>
         </span>
       </div>
       {tab === "write" ? (
@@ -193,18 +202,18 @@ export function MarkdownEditor({
           ref={areaRef}
           className={`block w-full resize-y bg-transparent px-3 py-2 text-base leading-relaxed outline-none placeholder:text-muted sm:text-sm ${className}`}
           aria-label={ariaLabel}
-          placeholder={dragging ? (onImageUploaded ? t("Drop the file here") : t("Drop the .md file here")) : placeholder}
+          placeholder={dragging ? (onFileUploaded ? t("Drop the file here") : t("Drop the .md file here")) : placeholder}
           value={value}
           autoFocus={autoFocus}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={onKeyDown}
           onBlur={onBlur}
           onPaste={(e) => {
-            if (!onImageUploaded) return;
-            const images = [...e.clipboardData.files].filter(isImageFile);
-            if (!images.length) return;
+            if (!onFileUploaded) return;
+            const files = [...e.clipboardData.files].filter(isAttachableFile);
+            if (!files.length) return;
             e.preventDefault();
-            uploadImages(images);
+            uploadFiles(files);
           }}
         />
       ) : (

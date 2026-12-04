@@ -174,7 +174,7 @@ export function NewIssueModal({
           placeholder={t("Description (Markdown)")}
           value={description}
           onChange={setDescription}
-          onImageUploaded={images.track}
+          onFileUploaded={images.track}
           onImport={(text) => {
             // criar issue a partir de um .md: o primeiro "# Título" vira o título
             const { title: h1, body } = splitTitle(text);

@@ -224,7 +224,7 @@ export function IssuePage() {
                 value={description}
                 onChange={setDescription}
                 onImport={(text) => setDescription((d) => appendText(d, text))}
-                onImageUploaded={descImages.track}
+                onFileUploaded={descImages.track}
               />
               {update.error && <p className="text-sm text-red-400">{update.error.message}</p>}
               <div className="flex items-center justify-end gap-2">
@@ -438,7 +438,7 @@ export function IssuePage() {
               value={comment}
               onChange={setComment}
               onImport={(text) => setComment((c) => appendText(c, text))}
-              onImageUploaded={commentImages.track}
+              onFileUploaded={commentImages.track}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && comment.trim()) addComment.mutate();
               }}

@@ -114,3 +114,24 @@ export function PencilIcon({ size = 14 }: { size?: number }) {
     </svg>
   );
 }
+
+export function PaperclipIcon({ size = 14 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
+      <path
+        d="M13.5 7.5l-5.6 5.6a3.5 3.5 0 01-5-5L8.6 2.4a2.3 2.3 0 013.3 3.3L6.2 11.4a1.2 1.2 0 01-1.7-1.7L9.7 4.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function FileImportIcon({ size = 14 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
+      <path d="M9 1.75H4.5a1 1 0 00-1 1v10.5a1 1 0 001 1h7a1 1 0 001-1V5.25L9 1.75z" strokeLinejoin="round" />
+      <path d="M9 1.75v3.5h3.5M8 7.5v4.5M6 10l2 2 2-2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}

@@ -36,8 +36,11 @@ const MESSAGES = {
   same_cycle: { en: "Target is the same as the source", "pt-BR": "Destino igual à origem" },
   cycle_default_name: { en: "Cycle {n}", "pt-BR": "Ciclo {n}" },
   attachment_empty: { en: "Empty file", "pt-BR": "Arquivo vazio" },
-  attachment_type: { en: "Use a PNG, JPEG, GIF or WebP image", "pt-BR": "Use uma imagem PNG, JPEG, GIF ou WebP" },
-  attachment_not_found: { en: "Image not found", "pt-BR": "Imagem não encontrada" },
+  attachment_type: {
+    en: "File type not supported. Use an image, PDF, Office/OpenDocument, text/Markdown, script, CSV, JSON or ZIP file",
+    "pt-BR": "Tipo de arquivo não aceito. Use imagem, PDF, Office/OpenDocument, texto/Markdown, script, CSV, JSON ou ZIP",
+  },
+  attachment_not_found: { en: "Attachment not found", "pt-BR": "Anexo não encontrado" },
 } satisfies Record<string, Record<Lang, string>>;
 
 export type MessageCode = keyof typeof MESSAGES;

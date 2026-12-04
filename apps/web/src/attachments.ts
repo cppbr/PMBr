@@ -2,27 +2,41 @@ import { useCallback, useEffect, useRef } from "react";
 import { ApiError, getToken } from "./api";
 import { getLocale, t } from "./i18n";
 
-// Imagens anexadas: o arquivo vai para a API (POST /api/attachments), que devolve a URL usada no
-// Markdown. A imagem nasce como rascunho; a API a liga à issue quando o texto salvo a cita.
+// Arquivos anexados: o arquivo vai para a API (POST /api/attachments), que devolve a URL usada no
+// Markdown. Nasce como rascunho; a API o liga à issue quando o texto salvo o cita.
+// Imagens entram embutidas (![nome](url)); PDF, documentos etc. entram como link ([📎 nome](url)).
 
-export const IMAGE_ACCEPT = "image/png,image/jpeg,image/gif,image/webp";
-const IMAGE_TYPES = new Set(IMAGE_ACCEPT.split(","));
+const IMAGE_MIMES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
+const IMAGE_TYPES = new Set(IMAGE_MIMES);
+/** extensões aceitas além das imagens (a API confere o conteúdo) */
+const FILE_EXTS = [
+  ..."pdf doc docx xls xlsx ppt pptx odt ods odp txt log md csv json zip".split(" "),
+  // scripts, prompts e configs (a API serve como texto puro)
+  ..."prompt sh bash zsh ps1 psm1 bat cmd py rb pl php js mjs cjs ts tsx jsx java kt go rs c h cpp hpp cs swift lua r".split(" "),
+  ..."sql yaml yml toml ini conf cfg xml html css scss diff patch".split(" "),
+];
+export const ATTACH_ACCEPT = [...IMAGE_MIMES, ...FILE_EXTS.map((e) => `.${e}`)].join(",");
 /** mesmo limite da API */
-export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 
 export type Attachment = { id: string; url: string; name: string; mime: string; size: number };
 
-export const isImageFile = (f: File) => f.type.startsWith("image/");
+const extOf = (name: string) => /\.([a-z0-9]+)$/i.exec(name)?.[1]?.toLowerCase() ?? "";
+export const isImageFile = (f: File) => IMAGE_TYPES.has(f.type);
+/** arquivo que o anexo aceita (imagem ou extensão conhecida) */
+export const isAttachableFile = (f: File) => isImageFile(f) || FILE_EXTS.includes(extOf(f.name));
 
-export async function uploadImage(file: File): Promise<Attachment> {
-  if (!IMAGE_TYPES.has(file.type)) throw new Error(t("Use a PNG, JPEG, GIF or WebP image."));
-  if (file.size > MAX_IMAGE_BYTES) throw new Error(t("Image too large (max. {mb} MB).", { mb: MAX_IMAGE_BYTES / 1024 / 1024 }));
+export async function uploadAttachment(file: File): Promise<Attachment> {
+  if (!isAttachableFile(file))
+    throw new Error(t("File type not supported. Use an image, PDF, Office/OpenDocument, text/Markdown, script, CSV, JSON or ZIP file."));
+  if (file.size > MAX_ATTACHMENT_BYTES)
+    throw new Error(t("File too large (max. {mb} MB).", { mb: MAX_ATTACHMENT_BYTES / 1024 / 1024 }));
   const token = getToken();
   const res = await fetch("/api/attachments", {
     method: "POST",
     headers: {
-      "Content-Type": file.type,
-      "X-File-Name": encodeURIComponent(file.name || "image"),
+      "Content-Type": isImageFile(file) ? file.type : "application/octet-stream",
+      "X-File-Name": encodeURIComponent(file.name || "file"),
       "Accept-Language": getLocale(),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
@@ -33,9 +47,13 @@ export async function uploadImage(file: File): Promise<Attachment> {
   return data.attachment as Attachment;
 }
 
-/** Texto alternativo seguro para ![alt](url): sem colchetes nem quebras, sem a extensão. */
-export const imageMarkdown = (a: Pick<Attachment, "name" | "url">) =>
-  `![${a.name.replace(/\.[a-z0-9]+$/i, "").replace(/[[\]\r\n]/g, " ").trim() || "image"}](${a.url})`;
+const safeLabel = (s: string) => s.replace(/[[\]\r\n]/g, " ").trim();
+
+/** Markdown do anexo: imagem embutida (alt sem a extensão) ou link com o nome do arquivo. */
+export const attachmentMarkdown = (a: Pick<Attachment, "name" | "url" | "mime">) =>
+  a.mime.startsWith("image/")
+    ? `![${safeLabel(a.name.replace(/\.[a-z0-9]+$/i, "")) || "image"}](${a.url})`
+    : `[📎 ${safeLabel(a.name) || "file"}](${a.url})`;
 
 function discardIds(ids: Iterable<string>, keepalive = false) {
   const token = getToken();
@@ -49,9 +67,9 @@ function discardIds(ids: Iterable<string>, keepalive = false) {
 }
 
 /**
- * Rascunhos de imagem de um editor. `discard()` apaga os enviados nesta edição que não ficaram
- * num texto salvo: a API só apaga rascunhos, então pode ser chamado depois de salvar (sobram as
- * imagens citadas) ou ao cancelar (vão todas). Também roda ao desmontar e ao fechar a aba;
+ * Rascunhos de anexo de um editor. `discard()` apaga os enviados nesta edição que não ficaram
+ * num texto salvo: a API só apaga rascunhos, então pode ser chamado depois de salvar (sobram os
+ * citados) ou ao cancelar (vão todos). Também roda ao desmontar e ao fechar a aba;
  * o que escapar a API apaga em 24 h.
  */
 export function useImageDrafts() {

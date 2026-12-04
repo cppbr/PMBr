@@ -1,6 +1,13 @@
 // Traduções pt-BR. Chave = texto em inglês usado no código: t("My issues").
 // Confira com: npm run i18n:check -w @pmbr/web
 export const ptBR: Record<string, string> = {
+  "Attach a file: image, PDF, Office/OpenDocument, text/Markdown, script, CSV, JSON or ZIP (max. 10 MB). You can also paste or drag and drop it.":
+    "Anexar um arquivo: imagem, PDF, Office/OpenDocument, texto/Markdown, script, CSV, JSON ou ZIP (máx. 10 MB). Também dá para colar ou arrastar e soltar.",
+  "Attach file": "Anexar arquivo",
+  "Attachment file": "Arquivo do anexo",
+  "File too large (max. {mb} MB).": "Arquivo grande demais (máx. {mb} MB).",
+  "File type not supported. Use an image, PDF, Office/OpenDocument, text/Markdown, script, CSV, JSON or ZIP file.":
+    "Tipo de arquivo não aceito. Use imagem, PDF, Office/OpenDocument, texto/Markdown, script, CSV, JSON ou ZIP.",
   "Account": "Conta",
   "Activity": "Atividade",
   "Add a description (Markdown)…": "Adicione uma descrição (Markdown)…",
@@ -13,8 +20,6 @@ export const ptBR: Record<string, string> = {
   "Assign to me": "Atribuir a mim",
   "Assign to…": "Atribuir a…",
   "Assignee": "Responsável",
-  "Attach an image (PNG, JPEG, GIF or WebP). You can also paste or drag and drop it.": "Anexar uma imagem (PNG, JPEG, GIF ou WebP). Também dá para colar ou arrastar e soltar.",
-  "Attach image": "Anexar imagem",
   "back": "voltar",
   "Back to the list (on the issue page)": "Voltar para a lista (na página da issue)",
   "Board": "Quadro",
@@ -101,8 +106,6 @@ export const ptBR: Record<string, string> = {
   "Have an account? Sign in": "Já tem conta? Entrar",
   "Hide completed": "Ocultar concluídas",
   "High": "Alta",
-  "Image file": "Arquivo de imagem",
-  "Image too large (max. {mb} MB).": "Imagem grande demais (máx. {mb} MB).",
   "Import .md": "Importar .md",
   "Import the text of a .md file (the file itself is not stored). You can also drag and drop it.": "Importar o texto de um arquivo .md (o arquivo não é guardado). Também dá para arrastar e soltar.",
   "Interface language. Saved to your account.": "Idioma da interface. Fica salvo na sua conta.",
@@ -230,7 +233,6 @@ export const ptBR: Record<string, string> = {
   "Uploading {name}…": "Enviando {name}…",
   "Uploading…": "Enviando…",
   "Urgent": "Urgente",
-  "Use a PNG, JPEG, GIF or WebP image.": "Use uma imagem PNG, JPEG, GIF ou WebP.",
   "Use a text file (.md, .markdown or .txt).": "Use um arquivo de texto (.md, .markdown ou .txt).",
   "used {date}": "usado {date}",
   "View as board": "Ver como quadro",
